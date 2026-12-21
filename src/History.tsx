@@ -1,18 +1,28 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useHistory } from './hooks';
-import { bestE1rm, fmtDate, hasWeight, progression, topWeight, totalReps } from './logic';
-import { PROGRAM, WORKOUT_IDS, exById } from './types';
+import { bestE1rm, fmtDate, hasWeight, progression, topWeight, totalReps, type SessionPerf } from './logic';
+import { PROGRAM, WORKOUT_IDS, exById, type Exercise } from './types';
 import { Card, LineChart } from './ui';
+
+function current(ex: Exercise, p: SessionPerf) {
+  if (!hasWeight(ex)) return `${totalReps(p)} reps`;
+  const w = topWeight(p);
+  const reps = Math.max(...p.sets.filter(s => s.weight === w).map(s => s.reps));
+  return `${w} × ${reps}`;
+}
 
 export default function History() {
   const [exId, setExId] = useState('bench');
   const history = useHistory();
+  const top = useRef<HTMLDivElement>(null);
   const ex = exById(exId)!;
   const h = history?.get(exId) ?? [];
   const st = progression(ex, h);
+  const pick = (id: string) => { setExId(id); top.current?.scrollIntoView({ behavior: 'smooth' }); };
+
   return (
     <div className="page">
-      <header className="hero"><h1>History</h1></header>
+      <header className="hero" ref={top}><h1>Progress</h1></header>
       <label className="field">
         <span>Exercise</span>
         <select value={exId} onChange={e => setExId(e.target.value)}>
@@ -33,20 +43,45 @@ export default function History() {
         ) : (
           <LineChart series={[{ name: 'Total reps', color: 'var(--accent)', points: h.map(p => ({ x: p.date + '#' + p.sessionId, y: totalReps(p) })) }]} />
         )}
+        <details>
+          <summary>Every session ({h.length})</summary>
+          <ul className="hist">
+            {[...h].reverse().map(p => (
+              <li key={p.sessionId}>
+                <span>{fmtDate(p.date)}</span>
+                <span>{p.sets.map(s => hasWeight(ex) ? `${s.weight}×${s.reps}` : `${s.reps}`).join(', ')}</span>
+                {hasWeight(ex) && <small className="muted">e1RM {Math.round(bestE1rm(p))}</small>}
+              </li>
+            ))}
+          </ul>
+        </details>
       </Card>
-      <Card>
-        <h2>Sessions</h2>
-        {!h.length && <p className="muted">No sets logged yet.</p>}
-        <ul className="hist">
-          {[...h].reverse().map(p => (
-            <li key={p.sessionId}>
-              <span>{fmtDate(p.date)}</span>
-              <span>{p.sets.map(s => hasWeight(ex) ? `${s.weight}×${s.reps}` : `${s.reps}`).join(', ')}</span>
-              {hasWeight(ex) && <small className="muted">e1RM {Math.round(bestE1rm(p))}</small>}
-            </li>
-          ))}
-        </ul>
-      </Card>
+
+      <h2>All exercises — current weight</h2>
+      {WORKOUT_IDS.map(w => (
+        <Card key={w}>
+          <h2>{PROGRAM.workouts[w].name}</h2>
+          <ul className="exlist">
+            {PROGRAM.workouts[w].exercises.map(e => {
+              const hh = history?.get(e.id) ?? [];
+              const last = hh[hh.length - 1], firstP = hh[0];
+              const s = progression(e, hh);
+              const gain = last && hasWeight(e) ? topWeight(last) - topWeight(firstP) : 0;
+              return (
+                <li key={e.id}>
+                  <button onClick={() => pick(e.id)} className={e.id === exId ? 'on' : ''}>
+                    <span className="nm">{e.name}<small className={'dot ' + s.kind} /></span>
+                    <span className="cur">{last ? current(e, last) : '—'}</span>
+                    <small className="muted">
+                      {last ? `${fmtDate(last.date)}${hasWeight(e) ? ` · best e1RM ${Math.round(Math.max(...hh.map(bestE1rm)))}` : ''}${gain ? ` · ${gain > 0 ? '+' : ''}${gain} lb since start` : ''}` : 'Not logged yet'}
+                    </small>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </Card>
+      ))}
     </div>
   );
 }

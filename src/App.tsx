@@ -4,10 +4,11 @@ import SessionView from './SessionView';
 import History from './History';
 import Body from './Body';
 import More from './More';
+import Calendar from './Calendar';
 import { useSettings } from './hooks';
 import { setTimerSound, timer, useTimer } from './timer';
 
-const TABS = [['today', 'Today'], ['history', 'History'], ['body', 'Body'], ['more', 'More']] as const;
+const TABS = [['today', 'Today'], ['calendar', 'Calendar'], ['history', 'Progress'], ['body', 'Body'], ['more', 'More']] as const;
 type Tab = typeof TABS[number][0];
 
 function TimerBar() {
@@ -42,6 +43,7 @@ export default function App() {
         {tab === 'today' && (sessionId != null
           ? <SessionView id={sessionId} close={() => setSessionId(null)} />
           : <Today openSession={setSessionId} />)}
+        {tab === 'calendar' && <Calendar openSession={id => { setSessionId(id); setTab('today'); }} />}
         {tab === 'history' && <History />}
         {tab === 'body' && <Body />}
         {tab === 'more' && <More />}
