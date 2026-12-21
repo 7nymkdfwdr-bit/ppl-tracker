@@ -8,28 +8,44 @@ export function useSettings(): [Settings, (patch: Partial<Settings>) => Promise<
   return [s, async patch => saveSettings({ ...(await getSettings()), ...patch })];
 }
 
-/** exerciseId → sessions oldest→newest with that exercise's sets. Excludes one session (the one in progress). */
-export function useHistory(excludeSessionId?: number) {
+export type History = Map<string, SessionPerf[]>;
+/** person key: '' = you, otherwise the partner id. */
+export const personOf = (s: { partnerId?: string }) => s.partnerId ?? '';
+
+/** person → exerciseId → sessions oldest→newest with that exercise's sets. Excludes the given sessions (in progress). */
+export function useHistories(exclude: number[] = []) {
+  const key = exclude.join(',');
   return useLiveQuery(async () => {
+    const ex = new Set(exclude);
     const [sessions, sets] = await Promise.all([db.sessions.toArray(), db.sets.toArray()]);
     const byId = new Map(sessions.map(s => [s.id!, s]));
-    const map = new Map<string, Map<number, SessionPerf>>();
+    const acc = new Map<string, Map<string, Map<number, SessionPerf>>>();
     for (const st of sets) {
-      if (st.sessionId === excludeSessionId) continue;
+      if (ex.has(st.sessionId)) continue;
       const sess = byId.get(st.sessionId);
       if (!sess) continue;
-      let m = map.get(st.exerciseId);
-      if (!m) map.set(st.exerciseId, (m = new Map()));
-      let p = m.get(st.sessionId);
-      if (!p) m.set(st.sessionId, (p = { sessionId: st.sessionId, date: sess.date, sets: [] }));
+      const who = personOf(sess);
+      let pm = acc.get(who); if (!pm) acc.set(who, (pm = new Map()));
+      let m = pm.get(st.exerciseId); if (!m) pm.set(st.exerciseId, (m = new Map()));
+      let p = m.get(st.sessionId); if (!p) m.set(st.sessionId, (p = { sessionId: st.sessionId, date: sess.date, sets: [] }));
       p.sets.push(st);
     }
-    const out = new Map<string, SessionPerf[]>();
-    for (const [ex, m] of map) {
-      const list = [...m.values()].sort((a, b) => a.date.localeCompare(b.date) || a.sessionId - b.sessionId);
-      list.forEach(p => p.sets.sort((a, b) => a.setIndex - b.setIndex));
-      out.set(ex, list);
+    const out = new Map<string, History>();
+    for (const [who, pm] of acc) {
+      const h: History = new Map();
+      for (const [exId, m] of pm) {
+        const list = [...m.values()].sort((a, b) => a.date.localeCompare(b.date) || a.sessionId - b.sessionId);
+        list.forEach(p => p.sets.sort((a, b) => a.setIndex - b.setIndex));
+        h.set(exId, list);
+      }
+      out.set(who, h);
     }
     return out;
-  }, [excludeSessionId]);
+  }, [key]);
+}
+
+/** One person's history (default: you). undefined while loading. */
+export function useHistory(excludeSessionId?: number, person = ''): History | undefined {
+  const all = useHistories(excludeSessionId != null ? [excludeSessionId] : []);
+  return all ? all.get(person) ?? new Map() : undefined;
 }

@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { useHistory } from './hooks';
+import { useHistory, useSettings } from './hooks';
 import { bestE1rm, fmtDate, hasWeight, progression, topWeight, totalReps, type SessionPerf } from './logic';
 import { PROGRAM, WORKOUT_IDS, exById, type Exercise } from './types';
 import { Card, LineChart } from './ui';
@@ -14,7 +14,9 @@ function current(ex: Exercise, p: SessionPerf) {
 
 export default function History() {
   const [exId, setExId] = useState('bench');
-  const history = useHistory();
+  const [person, setPerson] = useState('');
+  const [settings] = useSettings();
+  const history = useHistory(undefined, person);
   const top = useRef<HTMLDivElement>(null);
   const ex = exById(exId)!;
   const h = history?.get(exId) ?? [];
@@ -24,7 +26,14 @@ export default function History() {
   return (
     <div className="page">
       <header className="hero"><h1>Progress</h1></header>
-      <WeeklyMuscles />
+      {settings.partners.length > 0 && (
+        <div className="plist" role="tablist" aria-label="Whose progress">
+          {[{ id: '', name: 'You' }, ...settings.partners].map(p => (
+            <button key={p.id} className={'chip' + (person === p.id ? ' on' : '')} aria-pressed={person === p.id} onClick={() => setPerson(p.id)}>{p.name}</button>
+          ))}
+        </div>
+      )}
+      <WeeklyMuscles person={person} />
       <div ref={top} />
       <label className="field">
         <span>Exercise</span>

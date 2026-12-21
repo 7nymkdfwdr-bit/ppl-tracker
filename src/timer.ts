@@ -1,8 +1,17 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 
-interface TimerState { endAt: number; duration: number; label: string; fired: boolean }
+/** One rest timer per person ('me' or a partner id). */
+interface TimerState { endAt: number; duration: number; label: string; who: string; fired: boolean }
+type Timers = Record<string, TimerState>;
 const KEY = 'ppl-rest-timer';
-let state: TimerState | null = (() => { try { return JSON.parse(localStorage.getItem(KEY) || 'null'); } catch { return null; } })();
+let state: Timers = (() => {
+  try {
+    const v = JSON.parse(localStorage.getItem(KEY) || 'null');
+    if (!v) return {};
+    if ('endAt' in v) return { me: { ...v, who: 'me' } }; // v1 single-timer format
+    return v;
+  } catch { return {}; }
+})();
 const subs = new Set<() => void>();
 const emit = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { /* ignore */ } subs.forEach(f => f()); };
 
@@ -29,24 +38,39 @@ function beep(sound: boolean) {
 }
 
 export const timer = {
-  start(seconds: number, label: string) { state = { endAt: Date.now() + seconds * 1000, duration: seconds, label, fired: false }; emit(); },
-  add(seconds: number) { if (state) { state = { ...state, endAt: state.endAt + seconds * 1000, duration: state.duration + seconds, fired: false }; emit(); } },
-  stop() { state = null; emit(); },
+  start(seconds: number, label: string, who = 'me') {
+    state = { ...state, [who]: { endAt: Date.now() + seconds * 1000, duration: seconds, label, who, fired: false } }; emit();
+  },
+  add(seconds: number, who = 'me') {
+    const t = state[who]; if (!t) return;
+    state = { ...state, [who]: { ...t, endAt: t.endAt + seconds * 1000, duration: Math.max(1, t.duration + seconds), fired: false } }; emit();
+  },
+  stop(who?: string) {
+    if (who === undefined) state = {};
+    else { const { [who]: _, ...rest } = state; void _; state = rest; }
+    emit();
+  },
 };
 
 let sound = true;
 export const setTimerSound = (on: boolean) => { sound = on; };
 
 setInterval(() => {
-  if (state && !state.fired && Date.now() >= state.endAt) { state = { ...state, fired: true }; beep(sound); emit(); }
+  let changed = false;
+  for (const [k, t] of Object.entries(state)) {
+    if (!t.fired && Date.now() >= t.endAt) { state = { ...state, [k]: { ...t, fired: true } }; changed = true; }
+  }
+  if (changed) { beep(sound); emit(); }
 }, 250);
 
-export function useTimer() {
+export function useTimers() {
   const s = useSyncExternalStore(f => { subs.add(f); return () => subs.delete(f); }, () => state);
   const [now, setNow] = useState(Date.now());
   useEffect(() => { const id = setInterval(() => setNow(Date.now()), 250); return () => clearInterval(id); }, []);
-  if (!s) return null;
-  return { ...s, remaining: Math.max(0, Math.min(s.duration, Math.ceil((s.endAt - Math.max(now, Date.now())) / 1000))) };
+  const t = Math.max(now, Date.now());
+  return Object.values(s)
+    .map(x => ({ ...x, remaining: Math.max(0, Math.min(x.duration, Math.ceil((x.endAt - t) / 1000))) }))
+    .sort((a, b) => (a.who === 'me' ? -1 : b.who === 'me' ? 1 : a.endAt - b.endAt));
 }
 
 /** Keep the screen on while a workout is open (where supported). */

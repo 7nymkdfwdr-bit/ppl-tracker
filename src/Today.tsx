@@ -13,9 +13,11 @@ export default function Today({ openSession }: { openSession: (id: number) => vo
   const scheduled = scheduledWorkout(today);
   const [choice, setChoice] = useState<WorkoutId | 'rest'>(scheduled);
   const [short, setShort] = useState(false);
+  const [withP, setWithP] = useState<string[]>([]);
+  const [newName, setNewName] = useState('');
   const history = useHistory();
-  const open = useLiveQuery(() => db.sessions.filter(s => !s.completedAt).toArray(), []);
-  const doneToday = useLiveQuery(() => db.sessions.where('date').equals(today).filter(s => !!s.completedAt).toArray(), [today]);
+  const open = useLiveQuery(() => db.sessions.filter(s => !s.completedAt && !s.partnerId).toArray(), []);
+  const doneToday = useLiveQuery(() => db.sessions.where('date').equals(today).filter(s => !!s.completedAt && !s.partnerId).toArray(), [today]);
 
   const gameDay = gameDayActive(today, settings.gameDayDates);
   const toggleDate = (d: string, on: boolean) =>
@@ -25,12 +27,15 @@ export default function Today({ openSession }: { openSession: (id: number) => vo
   const resumable = open?.find(s => s.date === today);
   const doneDates = useLiveQuery(async () => {
     const ids = new Set((await db.sets.toArray()).map(x => x.sessionId));
-    return new Set((await db.sessions.toArray()).filter(s => ids.has(s.id!)).map(s => s.date));
+    return new Set((await db.sessions.toArray()).filter(s => ids.has(s.id!) && !s.partnerId).map(s => s.date));
   }, []);
   const streak = doneDates ? workoutStreak(doneDates, today).current : 0;
 
   async function start(w: WorkoutId) {
-    const id = await db.sessions.add({ date: today, workoutId: w, gameDay: isLegs(w) && gameDay, deload: settings.deloadWeek, short });
+    // fresh object per add: Dexie writes the new id back into the object it is given
+    const base = () => ({ date: today, workoutId: w, gameDay: isLegs(w) && gameDay, deload: settings.deloadWeek, short });
+    const id = await db.sessions.add(base());
+    for (const pid of withP) if (settings.partners.some(p => p.id === pid)) await db.sessions.add({ ...base(), partnerId: pid, linkedTo: id });
     openSession(id);
   }
 
@@ -75,6 +80,25 @@ export default function Today({ openSession }: { openSession: (id: number) => vo
         <Toggle label="Game / meet tomorrow" on={settings.gameDayDates.includes(addDays(today, 1))} onChange={v => toggleDate(addDays(today, 1), v)} />
         <Toggle label="Deload week" sub="Half the sets, 3 RIR on everything" on={settings.deloadWeek} onChange={v => update({ deloadWeek: v })} />
         <Toggle label="Short on time" sub="Drops the last exercise or pair" on={short} onChange={setShort} />
+        <div className="partner-pick">
+          <b>Training partner</b>
+          <div className="plist">
+            {settings.partners.map(p => (
+              <button key={p.id} className={'chip blue' + (withP.includes(p.id) ? ' on' : '')} aria-pressed={withP.includes(p.id)}
+                onClick={() => setWithP(w => w.includes(p.id) ? w.filter(x => x !== p.id) : [...w, p.id])}>{p.name}</button>
+            ))}
+          </div>
+          <div className="inline">
+            <input placeholder={settings.partners.length ? 'Add another partner' : 'Partner name (optional)'} value={newName}
+              onChange={e => setNewName(e.target.value)} aria-label="New partner name" maxLength={30} />
+            <button className="btn" onClick={async () => {
+              const name = newName.trim(); if (!name) return;
+              const id = Date.now().toString(36);
+              await update({ partners: [...settings.partners, { id, name }] });
+              setWithP(w => [...w, id]); setNewName('');
+            }}>Add</button>
+          </div>
+        </div>
         {gameDay && choice !== 'rest' && isLegs(choice) && <p className="note">Game-day legs: 2 sets per exercise at 3 RIR{choice === 'legsB' ? ', Nordics removed' : ''}.</p>}
       </Card>
 

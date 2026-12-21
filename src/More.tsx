@@ -66,6 +66,24 @@ export default function More() {
       <PlateCalc />
 
       <Card>
+        <h2>Training partners</h2>
+        <p className="muted small">Pick a partner on the Today screen before starting. Each partner gets their own weights, history and progression. Your calendar, streaks and stats count only your sets.</p>
+        {settings.partners.length ? (
+          <ul className="hist">
+            {settings.partners.map(p => (
+              <li key={p.id}>
+                <input className="pname" defaultValue={p.name} aria-label={`Rename ${p.name}`} maxLength={30}
+                  onBlur={e => { const n = e.target.value.trim(); if (n && n !== p.name) update({ partners: settings.partners.map(x => x.id === p.id ? { ...x, name: n } : x) }); }} />
+                <button className="x" aria-label={`Remove ${p.name}`} onClick={() => {
+                  if (confirm(`Remove ${p.name}? Their logged sets stay in your backup but won't show in the app.`)) update({ partners: settings.partners.filter(x => x.id !== p.id) });
+                }}>✕</button>
+              </li>
+            ))}
+          </ul>
+        ) : <p className="muted small">No partners yet. Add one on the Today screen.</p>}
+      </Card>
+
+      <Card>
         <h2>Game / meet days</h2>
         <div className="inline">
           <input type="date" aria-label="Add game or meet date" min={today}

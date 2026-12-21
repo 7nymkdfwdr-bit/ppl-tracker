@@ -22,7 +22,9 @@ export default function Calendar({ openSession }: { openSession: (id: number) =>
   const protein = useLiveQuery(() => db.protein.where('date').equals(sel).toArray(), [sel]) ?? [];
 
   const withSets = new Set(sets.map(s => s.sessionId));
-  const done = sessions.filter(s => withSets.has(s.id!));
+  const done = sessions.filter(s => withSets.has(s.id!) && !s.partnerId);
+  const partnerOf = (id: number) => sessions.filter(s => s.linkedTo === id && withSets.has(s.id!));
+  const pname = (pid?: string) => settings.partners.find(p => p.id === pid)?.name ?? 'Partner';
   const byDate = new Map<string, typeof done>();
   for (const s of done) byDate.set(s.date, [...(byDate.get(s.date) ?? []), s]);
 
@@ -58,8 +60,9 @@ export default function Calendar({ openSession }: { openSession: (id: number) =>
   async function del(id: number) {
     if (!confirm('Delete this workout and all its sets?')) return;
     await db.transaction('rw', db.sessions, db.sets, async () => {
-      await db.sets.where('sessionId').equals(id).delete();
-      await db.sessions.delete(id);
+      const all = [id, ...(await db.sessions.filter(s => s.linkedTo === id).toArray()).map(s => s.id!)];
+      await db.sets.where('sessionId').anyOf(all).delete();
+      await db.sessions.bulkDelete(all);
     });
   }
 
@@ -137,6 +140,19 @@ export default function Calendar({ openSession }: { openSession: (id: number) =>
                   return <li key={id}><span>{ex?.name ?? id}</span><span>{xs.map(x => ex && hasWeight(ex) ? `${x.weight}×${x.reps}` : x.reps).join(', ')}</span></li>;
                 })}
               </ul>
+              {partnerOf(s.id!).map(ps => {
+                const pss = sets.filter(x => x.sessionId === ps.id);
+                const pex = [...new Set(pss.map(x => x.exerciseId))];
+                return (
+                  <details key={ps.id}>
+                    <summary>With {pname(ps.partnerId)} ({pss.length} sets)</summary>
+                    <ul className="hist">
+                      {pex.map(eid => { const ex = exById(eid); const xs = pss.filter(x => x.exerciseId === eid).sort((a, b) => a.setIndex - b.setIndex);
+                        return <li key={eid}><span>{ex?.name ?? eid}</span><span>{xs.map(x => ex && hasWeight(ex) ? `${x.weight}×${x.reps}` : x.reps).join(', ')}</span></li>; })}
+                    </ul>
+                  </details>
+                );
+              })}
               <div className="quick two">
                 <button className="btn" onClick={() => openSession(s.id!)}>Edit</button>
                 <button className="btn danger" onClick={() => del(s.id!)}>Delete</button>

@@ -21,7 +21,7 @@ class DB extends Dexie {
 }
 export const db = new DB();
 
-export const DEFAULT_SETTINGS: Settings = { units: 'lb', restSound: true, gameDayDates: [], deloadWeek: false, keepAwake: true, plates: DEFAULT_PLATES, barLb: DEFAULT_BAR };
+export const DEFAULT_SETTINGS: Settings = { units: 'lb', restSound: true, gameDayDates: [], deloadWeek: false, keepAwake: true, plates: DEFAULT_PLATES, barLb: DEFAULT_BAR, partners: [] };
 
 export async function getSettings(): Promise<Settings> {
   const row = await db.kv.get('settings');

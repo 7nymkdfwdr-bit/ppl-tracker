@@ -7,15 +7,15 @@ import { Card } from './ui';
 
 const fmt = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
 
-export default function WeeklyMuscles() {
+export default function WeeklyMuscles({ person = '' }: { person?: string }) {
   const thisWeek = weekStart(ymd());
   const [from, setFrom] = useState(thisWeek);
   const to = addDays(from, 6);
   const data = useLiveQuery(async () => {
     const [sessions, sets] = await Promise.all([db.sessions.where('date').between(from, to, true, true).toArray(), db.sets.toArray()]);
-    const dates = new Map(sessions.map(s => [s.id!, s.date]));
+    const dates = new Map(sessions.filter(s => (s.partnerId ?? '') === person).map(s => [s.id!, s.date]));
     return loggedSets(sets, id => dates.get(id), from, to);
-  }, [from, to]);
+  }, [from, to, person]);
   const plan = plannedWeek();
   const scale = Math.max(...MUSCLES.map(m => Math.max(plan[m], data?.[m] ?? 0)));
   const total = data ? MUSCLES.reduce((a, m) => a + data[m], 0) : 0;

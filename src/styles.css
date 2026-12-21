@@ -172,3 +172,17 @@ svg .grid { stroke: var(--line); } svg .axis { fill: var(--muted); font-size: 12
 .streaks .sv b { font-size: 26px; color: var(--accent); }
 .streak-badge { color: var(--accent); }
 .quick .btn { padding: 0 8px; font-size: 15px; }
+.timer.compact { padding: 4px 12px; }
+.timer.compact b { font-size: 22px; }
+.timer.compact button { min-height: 44px; }
+.who { font-size: 12px; font-weight: 800; color: var(--muted); text-transform: none; grid-column: 1 / -1; margin: 4px 0 -4px; }
+.who.p { color: var(--blue); }
+.set.partner .stepper { background: #1f2733; }
+.set.partner .log { background: var(--blue); }
+.set.done.partner { background: #1d2a3a; }
+.plist { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip.blue.on { background: var(--blue); border-color: var(--blue); color: #08131f; }
+.partner-pick { border-top: 1px solid var(--line); padding-top: 10px; display: flex; flex-direction: column; gap: 8px; }
+.pname { flex: 1; min-height: 44px; background: none; border: 0; border-bottom: 1px dashed var(--line); font-size: 17px; color: var(--ink); }
+.set.done { width: 100%; }
+main { padding-bottom: calc(250px + env(safe-area-inset-bottom)); }

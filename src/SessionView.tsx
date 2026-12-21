@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from './db';
-import { useHistory, useSettings } from './hooks';
+import { useHistories, useSettings } from './hooks';
 import { fmtDate, fmtRest, groups, hasWeight, plan, prefill, progression, stepWeight, weightLabel, type PlannedExercise, type SessionPerf } from './logic';
 import { PROGRAM, type SetLog } from './types';
 import { timer, unlockAudio, useWakeLock } from './timer';
@@ -9,49 +9,67 @@ import { Card, Stepper } from './ui';
 import { describe, loadBar } from './plates';
 
 type Draft = Record<string, { weight: number; reps: number }>;
+interface Person { key: string; who: string; name: string; sessionId: number; partner: boolean }
 
 export default function SessionView({ id, close }: { id: number; close: () => void }) {
   const session = useLiveQuery(() => db.sessions.get(id), [id]);
-  const sets = useLiveQuery(() => db.sets.where('sessionId').equals(id).toArray(), [id]);
-  const history = useHistory(id);
+  const linked = useLiveQuery(() => db.sessions.filter(s => s.linkedTo === id).toArray(), [id]);
+  const ids = [id, ...(linked ?? []).map(s => s.id!)];
+  const sets = useLiveQuery(() => db.sets.where('sessionId').anyOf(ids).toArray(), [ids.join(',')]);
+  const histories = useHistories(ids);
   const [settings] = useSettings();
   const [draft, setDraft] = useState<Draft>({});
   useWakeLock(settings.keepAwake);
 
   const list = useMemo(() => session ? plan(session.workoutId, { gameDay: session.gameDay, deload: session.deload, short: !!session.short }) : [], [session]);
-  if (!session || !sets || !history) return <div className="page"><p className="muted">Loading…</p></div>;
+  if (!session || !sets || !histories || !linked) return <div className="page"><p className="muted">Loading…</p></div>;
 
-  const logged = (exId: string, i: number) => sets.find(s => s.exerciseId === exId && s.setIndex === i);
+  const people: Person[] = [
+    { key: '', who: 'me', name: 'You', sessionId: id, partner: false },
+    ...linked.map(s => ({ key: s.partnerId!, who: s.partnerId!, name: settings.partners.find(p => p.id === s.partnerId)?.name ?? 'Partner', sessionId: s.id!, partner: true })),
+  ];
+  const multi = people.length > 1;
+  const notJoined = settings.partners.filter(p => !linked.some(s => s.partnerId === p.id));
+  const hist = (p: Person, exId: string): SessionPerf[] => histories.get(p.key)?.get(exId) ?? [];
+  const logged = (p: Person, exId: string, i: number) => sets.find(s => s.sessionId === p.sessionId && s.exerciseId === exId && s.setIndex === i);
 
-  function valueFor(ex: PlannedExercise, i: number) {
-    const key = `${ex.id}:${i}`;
+  function valueFor(p: Person, ex: PlannedExercise, i: number) {
+    const key = `${p.key}:${ex.id}:${i}`;
     if (draft[key]) return draft[key];
-    const h = history!.get(ex.id) ?? [];
+    const h = hist(p, ex.id);
     if (h.length) return prefill(ex, h, i);
-    const prev = sets!.filter(s => s.exerciseId === ex.id && s.setIndex < i).sort((a, b) => b.setIndex - a.setIndex)[0];
+    const prev = sets!.filter(s => s.sessionId === p.sessionId && s.exerciseId === ex.id && s.setIndex < i).sort((a, b) => b.setIndex - a.setIndex)[0];
     return prev ? { weight: prev.weight, reps: prev.reps } : prefill(ex, [], i);
   }
-  const setVal = (ex: PlannedExercise, i: number, v: { weight: number; reps: number }) => setDraft(d => ({ ...d, [`${ex.id}:${i}`]: v }));
+  const setVal = (p: Person, ex: PlannedExercise, i: number, v: { weight: number; reps: number }) => setDraft(d => ({ ...d, [`${p.key}:${ex.id}:${i}`]: v }));
+  const weightAt = (p: Person, ex: PlannedExercise, i: number) => logged(p, ex.id, i)?.weight ?? valueFor(p, ex, i).weight;
 
-  async function log(ex: PlannedExercise, i: number) {
+  async function log(p: Person, ex: PlannedExercise, i: number) {
     unlockAudio();
-    const v = valueFor(ex, i);
-    const row: SetLog = { sessionId: id, exerciseId: ex.id, setIndex: i, weight: hasWeight(ex) ? v.weight : 0, reps: v.reps, timestamp: Date.now() };
+    const v = valueFor(p, ex, i);
+    const row: SetLog = { sessionId: p.sessionId, exerciseId: ex.id, setIndex: i, weight: hasWeight(ex) ? v.weight : 0, reps: v.reps, timestamp: Date.now() };
     await db.sets.add(row);
-    if (ex.rest !== 'superset') timer.start(ex.rest, ex.name);
+    if (ex.rest !== 'superset') timer.start(ex.rest, ex.name, p.who);
   }
-  async function unlog(s: SetLog) {
-    setDraft(d => ({ ...d, [`${s.exerciseId}:${s.setIndex}`]: { weight: s.weight, reps: s.reps } }));
+  async function unlog(p: Person, s: SetLog) {
+    setDraft(d => ({ ...d, [`${p.key}:${s.exerciseId}:${s.setIndex}`]: { weight: s.weight, reps: s.reps } }));
     await db.sets.delete(s.id!);
+  }
+  async function addPartner(pid: string) {
+    await db.sessions.add({ date: session!.date, workoutId: session!.workoutId, gameDay: session!.gameDay, deload: session!.deload, short: session!.short, partnerId: pid, linkedTo: id });
   }
   async function finish() {
     timer.stop();
-    if (!sets!.length) await db.sessions.delete(id);
-    else await db.sessions.update(id, { completedAt: Date.now() });
+    for (const p of people) {
+      const has = sets!.some(s => s.sessionId === p.sessionId);
+      if (!has) await db.sessions.delete(p.sessionId);
+      else await db.sessions.update(p.sessionId, { completedAt: Date.now() });
+    }
     close();
   }
 
-  const done = sets.length, total = list.reduce((a, e) => a + e.sets, 0);
+  const mine = sets.filter(s => s.sessionId === id).length;
+  const total = list.reduce((a, e) => a + e.sets, 0);
 
   return (
     <div className="page">
@@ -59,59 +77,81 @@ export default function SessionView({ id, close }: { id: number; close: () => vo
         <div>
           <small>{fmtDate(session.date)}</small>
           <h1>{PROGRAM.workouts[session.workoutId].name}</h1>
-          <small className="muted">{[session.gameDay && 'Game day', session.deload && 'Deload', session.short && 'Short'].filter(Boolean).join(' · ')}</small>
+          <small className="muted">{[multi && 'With ' + people.slice(1).map(p => p.name).join(', '), session.gameDay && 'Game day', session.deload && 'Deload', session.short && 'Short'].filter(Boolean).join(' · ')}</small>
         </div>
-        <div className="count"><b>{done}</b>/{total}<small>sets</small></div>
+        <div className="count"><b>{mine}</b>/{total}<small>your sets</small></div>
       </header>
+
+      {notJoined.length > 0 && (
+        <div className="plist">
+          {notJoined.map(p => <button key={p.id} className="chip" onClick={() => addPartner(p.id)}>+ {p.name} joins</button>)}
+        </div>
+      )}
 
       {groups(list).map(g => (
         <div key={g[0].id} className={g.length > 1 ? 'superset' : ''}>
           {g.length > 1 && <div className="ss-label">Superset {g[0].group![0]} — do {g.map(e => e.group).join(', then ')}, then rest</div>}
-          {g.map(ex => {
-            const h: SessionPerf[] = history.get(ex.id) ?? [];
-            const st = progression(ex, h);
-            const last = h[h.length - 1];
-            return (
-              <Card key={ex.id} className="ex">
-                <div className="ex-head">
-                  {ex.group && <span className="tag">{ex.group}</span>}
-                  <h2>{ex.name}</h2>
-                </div>
-                <p className="targets">{ex.sets} × {ex.min}–{ex.max}{ex.perSide ? ' per side' : ''} · {ex.rir} RIR · rest {fmtRest(ex.rest)}</p>
-                <p className="note">{ex.note}</p>
-                <p className={'status ' + st.kind}>{st.text}</p>
-                {last && <p className="muted small">Last ({fmtDate(last.date)}): {last.sets.map(s => hasWeight(ex) ? `${s.weight}×${s.reps}` : s.reps).join(', ')}</p>}
-                {[...Array(ex.sets)].map((_, i) => {
-                  const s = logged(ex.id, i);
-                  if (s) return (
-                    <button key={i} className="set done" onClick={() => unlog(s)} aria-label={`Set ${i + 1} logged, tap to edit`}>
+          {g.map(ex => (
+            <Card key={ex.id} className="ex">
+              <div className="ex-head">
+                {ex.group && <span className="tag">{ex.group}</span>}
+                <h2>{ex.name}</h2>
+              </div>
+              <p className="targets">{ex.sets} × {ex.min}–{ex.max}{ex.perSide ? ' per side' : ''} · {ex.rir} RIR · rest {fmtRest(ex.rest)}</p>
+              <p className="note">{ex.note}</p>
+              {people.map(p => {
+                const h = hist(p, ex.id), st = progression(ex, h), last = h[h.length - 1];
+                return (
+                  <div key={p.key}>
+                    <p className={'status ' + st.kind}>{multi && <b>{p.name}: </b>}{st.text}</p>
+                    {last && <p className="muted small">{multi ? p.name + ' last' : 'Last'} ({fmtDate(last.date)}): {last.sets.map(s => hasWeight(ex) ? `${s.weight}×${s.reps}` : s.reps).join(', ')}</p>}
+                  </div>
+                );
+              })}
+              {[...Array(ex.sets)].map((_, i) => people.map((p, pi) => {
+                const s = logged(p, ex.id, i);
+                const cls = p.partner ? ' partner' : '';
+                const tag = multi && <span className={'who' + (p.partner ? ' p' : '')}>{p.name}</span>;
+                if (s) return (
+                  <div key={i + p.key}>
+                    {tag}
+                    <button className={'set done' + cls} onClick={() => unlog(p, s)} aria-label={`${p.name} set ${i + 1} logged, tap to edit`}>
                       <span className="n">{i + 1}</span>
                       <span>{hasWeight(ex) ? <><b>{s.weight}</b> {weightLabel(ex)} × </> : null}<b>{s.reps}</b> reps</span>
                       <span className="check">✓</span>
                     </button>
-                  );
-                  const v = valueFor(ex, i);
-                  return (
-                    <div key={i} className="set">
-                      <span className="n">{i + 1}</span>
-                      {hasWeight(ex) && <Stepper label={weightLabel(ex)} decimal value={v.weight}
-                        onChange={w => setVal(ex, i, { ...v, weight: w })}
-                        onStep={d => setVal(ex, i, { ...v, weight: stepWeight(ex, v.weight, d) })} />}
-                      <Stepper label={ex.perSide ? 'reps/side' : 'reps'} value={v.reps}
-                        onChange={r => setVal(ex, i, { ...v, reps: Math.round(r) })}
-                        onStep={d => setVal(ex, i, { ...v, reps: Math.max(0, v.reps + d) })} />
-                      <button className="log" onClick={() => log(ex, i)} aria-label={`Log set ${i + 1}`}>Log</button>
-                      {ex.equip === 'barbell' && <div className="plates-line">{describe(loadBar(v.weight, settings.barLb, settings.plates), v.weight, settings.barLb)}</div>}
-                    </div>
-                  );
-                })}
-              </Card>
-            );
-          })}
+                  </div>
+                );
+                const v = valueFor(p, ex, i);
+                let plateText = '';
+                if (ex.equip === 'barbell') {
+                  plateText = describe(loadBar(v.weight, settings.barLb, settings.plates), v.weight, settings.barLb);
+                  if (multi && pi > 0) {
+                    const diff = (v.weight - weightAt(people[pi - 1], ex, i)) / 2;
+                    if (diff) plateText += ` · ${diff > 0 ? 'add' : 'take off'} ${Math.abs(diff)} per side after ${people[pi - 1].name === 'You' ? 'you' : people[pi - 1].name}`;
+                  }
+                }
+                return (
+                  <div key={i + p.key} className={'set' + cls}>
+                    {tag}
+                    <span className="n">{i + 1}</span>
+                    {hasWeight(ex) && <Stepper label={weightLabel(ex)} decimal value={v.weight}
+                      onChange={w => setVal(p, ex, i, { ...v, weight: w })}
+                      onStep={d => setVal(p, ex, i, { ...v, weight: stepWeight(ex, v.weight, d) })} />}
+                    <Stepper label={ex.perSide ? 'reps/side' : 'reps'} value={v.reps}
+                      onChange={r => setVal(p, ex, i, { ...v, reps: Math.round(r) })}
+                      onStep={d => setVal(p, ex, i, { ...v, reps: Math.max(0, v.reps + d) })} />
+                    <button className="log" onClick={() => log(p, ex, i)} aria-label={`Log set ${i + 1} for ${p.name}`}>Log</button>
+                    {plateText && <div className="plates-line">{plateText}</div>}
+                  </div>
+                );
+              }))}
+            </Card>
+          ))}
         </div>
       ))}
 
-      <button className="btn primary big" onClick={finish}>{done ? 'Finish workout' : 'Close (nothing logged)'}</button>
+      <button className="btn primary big" onClick={finish}>{sets.length ? 'Finish workout' : 'Close (nothing logged)'}</button>
       <button className="btn ghost" onClick={close}>Back (keep open)</button>
     </div>
   );

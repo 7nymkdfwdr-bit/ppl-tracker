@@ -19,8 +19,9 @@ export const WORKOUT_IDS = Object.keys(PROGRAM.workouts) as WorkoutId[];
 export const ALL_EXERCISES: Exercise[] = WORKOUT_IDS.flatMap(w => PROGRAM.workouts[w].exercises);
 export const exById = (id: string) => ALL_EXERCISES.find(e => e.id === id);
 
-export interface Session { id?: number; date: string; workoutId: WorkoutId; gameDay: boolean; deload: boolean; short?: boolean; completedAt?: number }
+export interface Session { id?: number; date: string; workoutId: WorkoutId; gameDay: boolean; deload: boolean; short?: boolean; completedAt?: number; partnerId?: string; linkedTo?: number }
 export interface SetLog { id?: number; sessionId: number; exerciseId: string; setIndex: number; weight: number; reps: number; timestamp: number }
 export interface BodyweightEntry { date: string; lb: number }
 export interface ProteinEntry { id?: number; date: string; grams: number }
-export interface Settings { units: 'lb'; restSound: boolean; gameDayDates: string[]; deloadWeek: boolean; keepAwake: boolean; plates: Plate[]; barLb: number }
+export interface Settings { units: 'lb'; restSound: boolean; gameDayDates: string[]; deloadWeek: boolean; keepAwake: boolean; plates: Plate[]; barLb: number; partners: Partner[] }
+export interface Partner { id: string; name: string }
