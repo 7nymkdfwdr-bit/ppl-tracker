@@ -6,6 +6,7 @@ import { fmtDate, fmtRest, groups, hasWeight, plan, prefill, progression, stepWe
 import { PROGRAM, type SetLog } from './types';
 import { timer, unlockAudio, useWakeLock } from './timer';
 import { Card, Stepper } from './ui';
+import { describe, loadBar } from './plates';
 
 type Draft = Record<string, { weight: number; reps: number }>;
 
@@ -100,6 +101,7 @@ export default function SessionView({ id, close }: { id: number; close: () => vo
                         onChange={r => setVal(ex, i, { ...v, reps: Math.round(r) })}
                         onStep={d => setVal(ex, i, { ...v, reps: Math.max(0, v.reps + d) })} />
                       <button className="log" onClick={() => log(ex, i)} aria-label={`Log set ${i + 1}`}>Log</button>
+                      {ex.equip === 'barbell' && <div className="plates-line">{describe(loadBar(v.weight, settings.barLb, settings.plates), v.weight, settings.barLb)}</div>}
                     </div>
                   );
                 })}

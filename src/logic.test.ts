@@ -69,3 +69,23 @@ describe('bodyweight', () => {
     expect(t.flag).toMatch(/less/);
   });
 });
+
+import { loadBar, warmups, DEFAULT_PLATES } from './plates';
+describe('plates', () => {
+  it('loads 135 as one 45 per side', () => {
+    expect(loadBar(135, 45, DEFAULT_PLATES)).toMatchObject({ perSide: [45], exact: true });
+  });
+  it('loads 140 as 45 + 2.5 per side', () => {
+    expect(loadBar(140, 45, DEFAULT_PLATES).perSide).toEqual([45, 2.5]);
+  });
+  it('reports closest when inventory runs out', () => {
+    const r = loadBar(500, 45, DEFAULT_PLATES);
+    expect(r.exact).toBe(false);
+    expect(r.total).toBe(45 + 2 * (45 + 25 + 10 + 5 + 2.5));
+  });
+  it('uses multiple of one size when it has them', () => {
+    expect(loadBar(225, 45, [{ lb: 45, count: 4 }]).perSide).toEqual([45, 45]);
+  });
+  it('below bar', () => { expect(loadBar(30, 45, DEFAULT_PLATES).belowBar).toBe(true); });
+  it('warm-ups at 50% and 75%', () => { expect(warmups(185, 45)).toEqual([90, 135]); });
+});

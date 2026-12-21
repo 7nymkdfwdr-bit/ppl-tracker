@@ -1,5 +1,6 @@
 import Dexie, { type Table } from 'dexie';
 import type { Session, SetLog, BodyweightEntry, ProteinEntry, Settings } from './types';
+import { DEFAULT_PLATES, DEFAULT_BAR } from './plates';
 
 class DB extends Dexie {
   sessions!: Table<Session, number>;
@@ -20,7 +21,7 @@ class DB extends Dexie {
 }
 export const db = new DB();
 
-export const DEFAULT_SETTINGS: Settings = { units: 'lb', restSound: true, gameDayDates: [], deloadWeek: false, keepAwake: true };
+export const DEFAULT_SETTINGS: Settings = { units: 'lb', restSound: true, gameDayDates: [], deloadWeek: false, keepAwake: true, plates: DEFAULT_PLATES, barLb: DEFAULT_BAR };
 
 export async function getSettings(): Promise<Settings> {
   const row = await db.kv.get('settings');

@@ -3,6 +3,7 @@ import { exportAll, importAll, wipeAll } from './db';
 import { useSettings } from './hooks';
 import { fmtDate, ymd } from './logic';
 import { Card, Toggle } from './ui';
+import PlateCalc from './PlateCalc';
 
 const RULES: [string, string][] = [
   ['Progression', 'Keep the same weight until every set hits the top of the rep range, then add the smallest jump.'],
@@ -60,6 +61,8 @@ export default function More() {
         <Toggle label="Rest timer sound" sub="Beep at zero (vibration on Android too)" on={settings.restSound} onChange={v => update({ restSound: v })} />
         <Toggle label="Keep screen on during workouts" sub="So the timer can alert you" on={settings.keepAwake} onChange={v => update({ keepAwake: v })} />
       </Card>
+
+      <PlateCalc />
 
       <Card>
         <h2>Game / meet days</h2>

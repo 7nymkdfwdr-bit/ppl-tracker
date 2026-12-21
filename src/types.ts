@@ -1,4 +1,5 @@
 import program from './program.json';
+import type { Plate } from './plates';
 
 export type Equip = 'barbell' | 'dumbbell' | 'bodyweight' | 'bodyweight+belt' | 'bodyweight+plate' | 'band' | 'plate';
 export interface Exercise {
@@ -22,4 +23,4 @@ export interface Session { id?: number; date: string; workoutId: WorkoutId; game
 export interface SetLog { id?: number; sessionId: number; exerciseId: string; setIndex: number; weight: number; reps: number; timestamp: number }
 export interface BodyweightEntry { date: string; lb: number }
 export interface ProteinEntry { id?: number; date: string; grams: number }
-export interface Settings { units: 'lb'; restSound: boolean; gameDayDates: string[]; deloadWeek: boolean; keepAwake: boolean }
+export interface Settings { units: 'lb'; restSound: boolean; gameDayDates: string[]; deloadWeek: boolean; keepAwake: boolean; plates: Plate[]; barLb: number }
