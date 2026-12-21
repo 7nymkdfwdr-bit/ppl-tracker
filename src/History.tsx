@@ -3,6 +3,7 @@ import { useHistory } from './hooks';
 import { bestE1rm, fmtDate, hasWeight, progression, topWeight, totalReps, type SessionPerf } from './logic';
 import { PROGRAM, WORKOUT_IDS, exById, type Exercise } from './types';
 import { Card, LineChart } from './ui';
+import WeeklyMuscles from './WeeklyMuscles';
 
 function current(ex: Exercise, p: SessionPerf) {
   if (!hasWeight(ex)) return `${totalReps(p)} reps`;
@@ -22,7 +23,9 @@ export default function History() {
 
   return (
     <div className="page">
-      <header className="hero" ref={top}><h1>Progress</h1></header>
+      <header className="hero"><h1>Progress</h1></header>
+      <WeeklyMuscles />
+      <div ref={top} />
       <label className="field">
         <span>Exercise</span>
         <select value={exId} onChange={e => setExId(e.target.value)}>

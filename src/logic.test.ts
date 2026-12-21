@@ -89,3 +89,17 @@ describe('plates', () => {
   it('below bar', () => { expect(loadBar(30, 45, DEFAULT_PLATES).belowBar).toBe(true); });
   it('warm-ups at 50% and 75%', () => { expect(warmups(185, 45)).toEqual([90, 135]); });
 });
+
+import { MUSCLE_MAP, plannedWeek, loggedSets, weekStart } from './muscles';
+import { ALL_EXERCISES } from './types';
+describe('muscles', () => {
+  it('every exercise is mapped', () => { expect(ALL_EXERCISES.filter(e => !MUSCLE_MAP[e.id])).toEqual([]); });
+  it('planned week: chest = bench 3 + dip 3 + cgbp 3 + wpushup 3', () => { expect(plannedWeek().Chest).toBe(12); });
+  it('logged: 3 bench sets → chest 3, triceps 1.5', () => {
+    const sets = [0, 1, 2].map(i => ({ sessionId: 1, exerciseId: 'bench', setIndex: i, weight: 135, reps: 8, timestamp: 0 }));
+    const t = loggedSets(sets, () => '2026-12-21', '2026-12-21', '2026-12-27');
+    expect(t.Chest).toBe(3); expect(t.Triceps).toBe(1.5);
+    expect(loggedSets(sets, () => '2026-12-20', '2026-12-21', '2026-12-27').Chest).toBe(0);
+  });
+  it('week starts Monday', () => { expect(weekStart('2026-12-27')).toBe('2026-12-21'); expect(weekStart('2026-12-21')).toBe('2026-12-21'); });
+});
