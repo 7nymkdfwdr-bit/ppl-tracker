@@ -1,0 +1,93 @@
+import { useState } from 'react';
+import { useLiveQuery } from 'dexie-react-hooks';
+import { db } from './db';
+import { useHistory, useSettings } from './hooks';
+import { addDays, fmtDate, fmtRest, gameDayActive, groups, isLegs, plan, progression, scheduledWorkout, ymd } from './logic';
+import { ALL_EXERCISES, PROGRAM, WORKOUT_IDS, type WorkoutId } from './types';
+import { Card, Toggle } from './ui';
+
+export default function Today({ openSession }: { openSession: (id: number) => void }) {
+  const today = ymd();
+  const [settings, update] = useSettings();
+  const scheduled = scheduledWorkout(today);
+  const [choice, setChoice] = useState<WorkoutId | 'rest'>(scheduled);
+  const [short, setShort] = useState(false);
+  const history = useHistory();
+  const open = useLiveQuery(() => db.sessions.filter(s => !s.completedAt).toArray(), []);
+  const doneToday = useLiveQuery(() => db.sessions.where('date').equals(today).filter(s => !!s.completedAt).toArray(), [today]);
+
+  const gameDay = gameDayActive(today, settings.gameDayDates);
+  const toggleDate = (d: string, on: boolean) =>
+    update({ gameDayDates: on ? [...new Set([...settings.gameDayDates, d])] : settings.gameDayDates.filter(x => x !== d) });
+
+  const stalled = history ? ALL_EXERCISES.filter(e => progression(e, history.get(e.id) ?? []).kind === 'stalled') : [];
+  const resumable = open?.find(s => s.date === today);
+
+  async function start(w: WorkoutId) {
+    const id = await db.sessions.add({ date: today, workoutId: w, gameDay: isLegs(w) && gameDay, deload: settings.deloadWeek, short });
+    openSession(id);
+  }
+
+  const list = choice === 'rest' ? [] : plan(choice, { gameDay, deload: settings.deloadWeek, short });
+
+  return (
+    <div className="page">
+      <header className="hero">
+        <small>{fmtDate(today)}</small>
+        <h1>{choice === 'rest' ? 'Rest day' : PROGRAM.workouts[choice].name}</h1>
+        {choice !== scheduled && <small className="muted">Scheduled: {scheduled === 'rest' ? 'Rest' : PROGRAM.workouts[scheduled].name}</small>}
+      </header>
+
+      <div className="chips scroll" role="tablist" aria-label="Choose workout">
+        {[...WORKOUT_IDS, 'rest' as const].map(w => (
+          <button key={w} className={'chip' + (choice === w ? ' on' : '')} onClick={() => setChoice(w)}>
+            {w === 'rest' ? 'Rest' : PROGRAM.workouts[w].name}
+          </button>
+        ))}
+      </div>
+
+      {stalled.length >= 3 && !settings.deloadWeek && (
+        <Card className="warn">
+          <b>{stalled.length} lifts stalled</b> ({stalled.map(e => e.name).join(', ')}). Consider a deload week.
+          <button className="btn small" onClick={() => update({ deloadWeek: true })}>Start deload week</button>
+        </Card>
+      )}
+
+      {resumable ? (
+        <button className="btn primary big" onClick={() => openSession(resumable.id!)}>
+          Resume {PROGRAM.workouts[resumable.workoutId].name}
+        </button>
+      ) : choice !== 'rest' && (
+        <button className="btn primary big" onClick={() => start(choice)}>
+          {doneToday?.length ? 'Start another session' : 'Start workout'}
+        </button>
+      )}
+      {doneToday?.map(s => <p key={s.id} className="muted center">✓ {PROGRAM.workouts[s.workoutId].name} done today</p>)}
+
+      <Card>
+        <Toggle label="Game / meet today" on={settings.gameDayDates.includes(today)} onChange={v => toggleDate(today, v)} />
+        <Toggle label="Game / meet tomorrow" on={settings.gameDayDates.includes(addDays(today, 1))} onChange={v => toggleDate(addDays(today, 1), v)} />
+        <Toggle label="Deload week" sub="Half the sets, 3 RIR on everything" on={settings.deloadWeek} onChange={v => update({ deloadWeek: v })} />
+        <Toggle label="Short on time" sub="Drops the last exercise or pair" on={short} onChange={setShort} />
+        {gameDay && choice !== 'rest' && isLegs(choice) && <p className="note">Game-day legs: 2 sets per exercise at 3 RIR{choice === 'legsB' ? ', Nordics removed' : ''}.</p>}
+      </Card>
+
+      {choice === 'rest' ? (
+        <Card><p>Recover. Log bodyweight and protein on the Body tab.</p></Card>
+      ) : (
+        <Card>
+          <h2>Plan</h2>
+          <ol className="plan">
+            {groups(list).map(g => g.map((e, i) => (
+              <li key={e.id} className={g.length > 1 ? 'ss' + (i ? ' ss2' : '') : ''}>
+                {e.group && <span className="tag">{e.group}</span>}
+                <b>{e.name}</b>
+                <span>{e.sets} × {e.min}–{e.max}{e.perSide ? '/side' : ''} · {e.rir} RIR · {fmtRest(e.rest)}</span>
+              </li>
+            )))}
+          </ol>
+        </Card>
+      )}
+    </div>
+  );
+}

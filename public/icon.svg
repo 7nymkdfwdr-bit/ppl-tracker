@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" fill="#121212"/>
+  <g fill="#ff6b1a">
+    <rect x="96" y="236" width="320" height="40" rx="8"/>
+    <rect x="120" y="166" width="44" height="180" rx="10"/>
+    <rect x="348" y="166" width="44" height="180" rx="10"/>
+    <rect x="72" y="196" width="36" height="120" rx="10"/>
+    <rect x="404" y="196" width="36" height="120" rx="10"/>
+  </g>
+  <text x="256" y="430" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-weight="800" font-size="84" fill="#f2f2f2" letter-spacing="6">PPL</text>
+</svg>

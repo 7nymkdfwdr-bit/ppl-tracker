@@ -1,0 +1,71 @@
+import { describe, it, expect } from 'vitest';
+import { plan, progression, prefill, groups, weeklyTrend, scheduledWorkout, type SessionPerf } from './logic';
+import { exById } from './types';
+
+const perf = (id: number, sets: [number, number][], date = '2026-12-0' + id): SessionPerf => ({
+  sessionId: id, date, sets: sets.map(([weight, reps], i) => ({ sessionId: id, exerciseId: 'x', setIndex: i, weight, reps, timestamp: 0 })),
+});
+
+describe('schedule', () => {
+  it('Monday is Push A with 6 exercises', () => {
+    expect(scheduledWorkout('2026-12-21')).toBe('pushA');
+    expect(plan('pushA', { gameDay: false, deload: false, short: false })).toHaveLength(6);
+    expect(scheduledWorkout('2026-12-27')).toBe('rest');
+  });
+});
+
+describe('plan', () => {
+  it('game day on Legs B drops Nordics, 2 sets @ 3 RIR', () => {
+    const p = plan('legsB', { gameDay: true, deload: false, short: false });
+    expect(p.map(e => e.id)).not.toContain('nordic');
+    expect(p.every(e => e.sets === 2 && e.rir === '3')).toBe(true);
+  });
+  it('game day ignored on non-legs', () => {
+    expect(plan('pushA', { gameDay: true, deload: false, short: false })[0].sets).toBe(3);
+  });
+  it('deload halves sets rounded up, 3 RIR', () => {
+    const p = plan('pushB', { gameDay: false, deload: true, short: false });
+    expect(p.find(e => e.id === 'latraiseB')!.sets).toBe(2);
+    expect(p.find(e => e.id === 'cgbp')!.sets).toBe(2);
+    expect(p.every(e => e.rir === '3')).toBe(true);
+  });
+  it('short on time drops last superset pair', () => {
+    const ids = plan('pushA', { gameDay: false, deload: false, short: true }).map(e => e.id);
+    expect(ids).toEqual(['bench', 'ohp', 'dip', 'latraise']);
+    expect(plan('pullA', { gameDay: false, deload: false, short: true }).map(e => e.id)).not.toContain('hammer');
+  });
+  it('groups supersets', () => {
+    expect(groups(plan('pushA', { gameDay: false, deload: false, short: false })).map(g => g.length)).toEqual([1, 1, 2, 2]);
+  });
+});
+
+describe('progression', () => {
+  const bench = exById('bench')!, lat = exById('latraise')!, ohtri = exById('ohtri')!;
+  it('all sets at max → add 5 lb on barbell, prefilled', () => {
+    const h = [perf(1, [[135, 8], [135, 8], [135, 8]])];
+    expect(progression(bench, h)).toMatchObject({ kind: 'add', next: 140 });
+    expect(prefill(bench, h, 0)).toEqual({ weight: 140, reps: 5 });
+  });
+  it('dumbbell → next owned pair', () => {
+    expect(progression(lat, [perf(1, [[20, 20], [20, 20], [20, 20]])])).toMatchObject({ kind: 'add', next: 30 });
+    expect(progression(lat, [perf(1, [[30, 20], [30, 20], [30, 20]])]).text).toMatch(/Max DB/);
+    expect(progression(ohtri, [perf(1, [[30, 15], [30, 15], [30, 15]])])).toMatchObject({ next: 35 });
+  });
+  it('more reps at same weight → hold', () => {
+    expect(progression(bench, [perf(1, [[135, 6], [135, 6], [135, 5]]), perf(2, [[135, 7], [135, 6], [135, 5]])]).kind).toBe('hold');
+  });
+  it('two straight sessions with no gain → stalled', () => {
+    const s = [[135, 6], [135, 6], [135, 5]] as [number, number][];
+    expect(progression(bench, [perf(1, s), perf(2, s)]).kind).toBe('hold');
+    expect(progression(bench, [perf(1, s), perf(2, s), perf(3, s)]).kind).toBe('stalled');
+  });
+});
+
+describe('bodyweight', () => {
+  it('flags fast gain', () => {
+    const e = [...Array(14)].map((_, i) => ({ date: `2026-12-${String(i + 1).padStart(2, '0')}`, lb: 170 + i * 0.2 }));
+    const t = weeklyTrend(e, '2026-12-14')!;
+    expect(t.change).toBeCloseTo(1.4);
+    expect(t.flag).toMatch(/less/);
+  });
+});

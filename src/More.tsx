@@ -1,0 +1,94 @@
+import { useRef, useState } from 'react';
+import { exportAll, importAll, wipeAll } from './db';
+import { useSettings } from './hooks';
+import { fmtDate, ymd } from './logic';
+import { Card, Toggle } from './ui';
+
+const RULES: [string, string][] = [
+  ['Progression', 'Keep the same weight until every set hits the top of the rep range, then add the smallest jump.'],
+  ['RIR', 'Reps you had left in the tank. 1–2 RIR on big barbell lifts, 0–1 on isolation work. No true failure on solo squat or bench.'],
+  ['Supersets', 'Do A1, then A2, then rest 60–90 s.'],
+  ['Warm-up', '2 min of jump rope, then sets at ~50% and ~75% of working weight on the first lift.'],
+  ['Short on time', 'Drop the last exercise, never the first.'],
+  ['Basketball/track', 'On game or meet days and the day before, reduce or skip Legs.'],
+  ['Deload', 'If lifts stall 2 weeks in a row, do one week at half the sets and 3 RIR.'],
+  ['Safety', 'Set safety arms for bench and squat when training alone.'],
+  ['Protein', '150–180 g per day.'],
+  ['Calories', 'Maintenance to a slight surplus, aiming for +0.25–0.5 lb per week.'],
+];
+
+export default function More() {
+  const [settings, update] = useSettings();
+  const [msg, setMsg] = useState('');
+  const file = useRef<HTMLInputElement>(null);
+  const today = ymd();
+
+  async function doExport() {
+    const json = JSON.stringify(await exportAll(), null, 1);
+    const name = `ppl-backup-${today}.json`;
+    const f = new File([json], name, { type: 'application/json' });
+    try {
+      if (navigator.canShare?.({ files: [f] })) { await navigator.share({ files: [f], title: name }); setMsg('Backup shared.'); return; }
+    } catch (e) { if ((e as Error).name === 'AbortError') return; }
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(f); a.download = name; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    setMsg('Backup downloaded.');
+  }
+  async function doImport(f: File) {
+    try {
+      const data = JSON.parse(await f.text());
+      if (!confirm('Replace ALL current data with this backup?')) return;
+      await importAll(data);
+      setMsg('Backup restored.');
+    } catch (e) { setMsg('Import failed: ' + (e as Error).message); }
+  }
+  async function doWipe() {
+    if (!confirm('Delete ALL workouts, bodyweight and protein data? Export a backup first.')) return;
+    await wipeAll(); setMsg('All data wiped.');
+  }
+
+  const upcoming = settings.gameDayDates.filter(d => d >= today).sort();
+
+  return (
+    <div className="page">
+      <header className="hero"><h1>More</h1></header>
+
+      <Card>
+        <h2>Settings</h2>
+        <Toggle label="Deload week" sub="Half the sets (rounded up), 3 RIR" on={settings.deloadWeek} onChange={v => update({ deloadWeek: v })} />
+        <Toggle label="Rest timer sound" sub="Beep at zero (vibration on Android too)" on={settings.restSound} onChange={v => update({ restSound: v })} />
+        <Toggle label="Keep screen on during workouts" sub="So the timer can alert you" on={settings.keepAwake} onChange={v => update({ keepAwake: v })} />
+      </Card>
+
+      <Card>
+        <h2>Game / meet days</h2>
+        <div className="inline">
+          <input type="date" aria-label="Add game or meet date" min={today}
+            onChange={e => { if (e.target.value) { update({ gameDayDates: [...new Set([...settings.gameDayDates, e.target.value])] }); e.target.value = ''; } }} />
+        </div>
+        {upcoming.length ? (
+          <ul className="hist">{upcoming.map(d => <li key={d}><span>{fmtDate(d)}</span>
+            <button className="x" aria-label={`Remove ${d}`} onClick={() => update({ gameDayDates: settings.gameDayDates.filter(x => x !== d) })}>✕</button></li>)}</ul>
+        ) : <p className="muted small">None scheduled. Legs days on a game day or the day before get the reduced version.</p>}
+      </Card>
+
+      <Card>
+        <h2>Backup</h2>
+        <p className="muted small">All data lives only on this phone. Export a backup now and then (save it to Files or iCloud Drive).</p>
+        <div className="quick">
+          <button className="btn primary" onClick={doExport}>Export</button>
+          <button className="btn" onClick={() => file.current?.click()}>Import</button>
+          <button className="btn danger" onClick={doWipe}>Wipe</button>
+        </div>
+        <input ref={file} type="file" accept="application/json,.json" hidden onChange={e => { const f = e.target.files?.[0]; if (f) void doImport(f); e.target.value = ''; }} />
+        {msg && <p className="status hold" role="status">{msg}</p>}
+      </Card>
+
+      <Card>
+        <h2>Rules</h2>
+        <dl className="rules">{RULES.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
+      </Card>
+    </div>
+  );
+}

@@ -1,0 +1,164 @@
+import { PROGRAM, type Day, type Exercise, type SetLog, type WorkoutId, type BodyweightEntry } from './types';
+
+// ---------- dates (local time, never UTC) ----------
+export const ymd = (d = new Date()) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+export const parseYmd = (s: string) => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
+export const addDays = (s: string, n: number) => { const d = parseYmd(s); d.setDate(d.getDate() + n); return ymd(d); };
+const DAYS: Day[] = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+export const dayOf = (s: string): Day => DAYS[parseYmd(s).getDay()];
+export const scheduledWorkout = (date: string) => PROGRAM.schedule[dayOf(date)];
+export const fmtDate = (s: string) =>
+  parseYmd(s).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
+export const fmtRest = (r: Exercise['rest']) =>
+  r === 'superset' ? 'no rest → partner' : `${Math.floor(r / 60)}:${String(r % 60).padStart(2, '0')}`;
+
+export const isLegs = (w: WorkoutId) => w === 'legsA' || w === 'legsB';
+export const gameDayActive = (date: string, gameDayDates: string[]) =>
+  gameDayDates.includes(date) || gameDayDates.includes(addDays(date, 1));
+
+// ---------- equipment ----------
+export const DB_PAIRS = [10, 15, 20, 30];
+export const DB_SINGLES = [10, 15, 20, 30, 35];
+/** Exercises done holding one dumbbell (can use the single 35). */
+const SINGLE_DB = new Set(['ohtri', 'dbrow', 'calfA', 'calfB']);
+export const dbOptions = (ex: Exercise) => (SINGLE_DB.has(ex.id) ? DB_SINGLES : DB_PAIRS);
+
+const DEFAULT_WEIGHT: Record<string, number> = {
+  ohtri: 35, dbrow: 35, calfA: 35, calfB: 20, latraise: 15, latraiseB: 15, reardelt: 10,
+  dbpress: 30, hammer: 30, bss: 30, dbcurl: 30, skull: 20, crunch: 10,
+};
+export function defaultWeight(ex: Exercise) {
+  if (ex.id in DEFAULT_WEIGHT) return DEFAULT_WEIGHT[ex.id];
+  if (ex.equip === 'barbell') return 45;
+  return 0;
+}
+export const hasWeight = (ex: Exercise) => ex.equip !== 'band';
+export const weightLabel = (ex: Exercise) =>
+  ex.equip.startsWith('bodyweight') ? '+lb' : 'lb';
+
+export function stepWeight(ex: Exercise, w: number, dir: 1 | -1) {
+  if (ex.equip === 'dumbbell') {
+    const opts = dbOptions(ex);
+    if (dir > 0) return opts.find(o => o > w) ?? opts[opts.length - 1];
+    return [...opts].reverse().find(o => o < w) ?? opts[0];
+  }
+  return Math.max(0, w + dir * 5);
+}
+
+/** Weight for next session after hitting the top of the range. null = can't add (max DB / band / bodyweight). */
+export function nextWeight(ex: Exercise, w: number): number | null {
+  switch (ex.equip) {
+    case 'barbell': case 'plate': case 'bodyweight+belt': case 'bodyweight+plate': return w + 5;
+    case 'dumbbell': return dbOptions(ex).find(o => o > w) ?? null;
+    default: return null;
+  }
+}
+
+// ---------- adjusted plan ----------
+export interface PlanOpts { gameDay: boolean; deload: boolean; short: boolean }
+export type PlannedExercise = Exercise & { baseSets: number };
+
+export function plan(workoutId: WorkoutId, o: PlanOpts): PlannedExercise[] {
+  const legs = isLegs(workoutId);
+  let list: PlannedExercise[] = PROGRAM.workouts[workoutId].exercises
+    .filter(e => !(legs && o.gameDay && e.droppedOnGameDay))
+    .map(e => {
+      let sets = e.sets, rir = e.rir;
+      if (legs && o.gameDay) { sets = 2; rir = '3'; }
+      if (o.deload) { sets = Math.min(sets, Math.ceil(e.sets / 2)); rir = '3'; }
+      return { ...e, sets, rir, baseSets: e.sets };
+    });
+  if (o.short && list.length > 1) {
+    const last = list[list.length - 1];
+    const letter = last.group?.[0];
+    const cut = letter ? list.filter(e => e.group?.[0] === letter) : [last];
+    if (!cut.includes(list[0])) list = list.filter(e => !cut.includes(e));
+  }
+  return list;
+}
+
+/** Group consecutive exercises sharing a superset letter (A1/A2). */
+export function groups<T extends Exercise>(list: T[]): T[][] {
+  const out: T[][] = [];
+  for (const e of list) {
+    const prev = out[out.length - 1];
+    if (e.group && prev && prev[0].group?.[0] === e.group[0]) prev.push(e);
+    else out.push([e]);
+  }
+  return out;
+}
+
+// ---------- progression ----------
+export interface SessionPerf { sessionId: number; date: string; sets: SetLog[] }
+export const topWeight = (p: SessionPerf) => Math.max(...p.sets.map(s => s.weight));
+export const totalReps = (p: SessionPerf) => p.sets.reduce((a, s) => a + s.reps, 0);
+export const e1rm = (w: number, reps: number) => w * (1 + reps / 30);
+export const bestE1rm = (p: SessionPerf) => Math.max(...p.sets.map(s => e1rm(s.weight, s.reps)));
+const gained = (a: SessionPerf, b: SessionPerf) =>
+  topWeight(b) > topWeight(a) || (topWeight(b) === topWeight(a) && totalReps(b) > totalReps(a));
+
+export type Status =
+  | { kind: 'new'; text: string }
+  | { kind: 'add'; text: string; next: number | null }
+  | { kind: 'hold'; text: string }
+  | { kind: 'stalled'; text: string };
+
+/** history: oldest → newest, only sessions where this exercise has logged sets. */
+export function progression(ex: Exercise, history: SessionPerf[]): Status {
+  const h = history.filter(p => p.sets.length);
+  if (!h.length) return { kind: 'new', text: `First time — pick a weight you can do for ${ex.min}–${ex.max} reps.` };
+  const last = h[h.length - 1];
+  if (last.sets.every(s => s.reps >= ex.max)) {
+    const w = topWeight(last);
+    const next = nextWeight(ex, w);
+    let text: string;
+    if (ex.equip === 'band') text = 'Add weight — use a heavier band or step further from the anchor.';
+    else if (ex.equip === 'bodyweight') text = 'Add weight — hold a dumbbell or slow the lowering to 3 s.';
+    else if (next === null) text = 'Max DB reached — add reps, use a 3 s lowering, or pause at the stretch.';
+    else text = `Add weight → ${next} lb${ex.equip === 'bodyweight+belt' ? ' on the belt' : ''}.`;
+    return { kind: 'add', text, next };
+  }
+  const prev = h[h.length - 2];
+  if (prev && !gained(prev, last)) {
+    const prev2 = h[h.length - 3];
+    if (prev2 && !gained(prev2, prev)) return { kind: 'stalled', text: 'Stalled — consider deload.' };
+  }
+  return { kind: 'hold', text: 'Hold — aim for more reps.' };
+}
+
+/** Pre-fill values for a set, from last session (+ the progression suggestion). */
+export function prefill(ex: Exercise, history: SessionPerf[], setIndex: number): { weight: number; reps: number } {
+  const h = history.filter(p => p.sets.length);
+  const last = h[h.length - 1];
+  if (!last) return { weight: defaultWeight(ex), reps: ex.min };
+  const st = progression(ex, h);
+  const sorted = [...last.sets].sort((a, b) => a.setIndex - b.setIndex);
+  const base = sorted.find(s => s.setIndex === setIndex) ?? sorted[sorted.length - 1];
+  if (st.kind === 'add' && st.next !== null) return { weight: st.next, reps: ex.min };
+  return { weight: base.weight, reps: base.reps };
+}
+
+// ---------- bodyweight ----------
+export function rollingAvg(entries: BodyweightEntry[], date: string, days = 7): number | null {
+  const from = addDays(date, -(days - 1));
+  const xs = entries.filter(e => e.date >= from && e.date <= date).map(e => e.lb);
+  return xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null;
+}
+
+export function weeklyTrend(entries: BodyweightEntry[], today = ymd()) {
+  const sorted = [...entries].sort((a, b) => a.date.localeCompare(b.date));
+  const latest = sorted[sorted.length - 1];
+  if (!latest) return null;
+  const end = latest.date > today ? today : latest.date;
+  const avg = rollingAvg(sorted, end);
+  const prevAvg = rollingAvg(sorted, addDays(end, -7));
+  const change = avg !== null && prevAvg !== null ? avg - prevAvg : null;
+  let flag: string | null = null;
+  if (change !== null) {
+    if (change > 0.5) flag = 'Gaining faster than +0.5 lb/wk — eat slightly less.';
+    else if (change < 0) flag = 'Losing weight — eat slightly more.';
+    else if (change < 0.25) flag = 'Below +0.25 lb/wk — eat slightly more.';
+  }
+  return { avg, change, flag };
+}

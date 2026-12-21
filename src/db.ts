@@ -1,0 +1,54 @@
+import Dexie, { type Table } from 'dexie';
+import type { Session, SetLog, BodyweightEntry, ProteinEntry, Settings } from './types';
+
+class DB extends Dexie {
+  sessions!: Table<Session, number>;
+  sets!: Table<SetLog, number>;
+  bodyweight!: Table<BodyweightEntry, string>;
+  protein!: Table<ProteinEntry, number>;
+  kv!: Table<{ key: string; value: unknown }, string>;
+  constructor() {
+    super('ppl-tracker');
+    this.version(1).stores({
+      sessions: '++id, date, workoutId',
+      sets: '++id, sessionId, exerciseId, [sessionId+exerciseId]',
+      bodyweight: 'date',
+      protein: '++id, date',
+      kv: 'key',
+    });
+  }
+}
+export const db = new DB();
+
+export const DEFAULT_SETTINGS: Settings = { units: 'lb', restSound: true, gameDayDates: [], deloadWeek: false, keepAwake: true };
+
+export async function getSettings(): Promise<Settings> {
+  const row = await db.kv.get('settings');
+  return { ...DEFAULT_SETTINGS, ...(row?.value as Partial<Settings> | undefined) };
+}
+export async function saveSettings(s: Settings) { await db.kv.put({ key: 'settings', value: s }); }
+
+const TABLES = ['sessions', 'sets', 'bodyweight', 'protein', 'kv'] as const;
+
+export async function exportAll() {
+  const data: Record<string, unknown[]> = {};
+  for (const t of TABLES) data[t] = await db.table(t).toArray();
+  return { app: 'ppl-tracker', version: 1, exportedAt: new Date().toISOString(), data };
+}
+
+export async function importAll(json: unknown) {
+  const j = json as { app?: string; data?: Record<string, unknown[]> };
+  if (j?.app !== 'ppl-tracker' || !j.data) throw new Error('Not a PPL Tracker backup file.');
+  await db.transaction('rw', TABLES.map(t => db.table(t)), async () => {
+    for (const t of TABLES) {
+      await db.table(t).clear();
+      if (Array.isArray(j.data![t])) await db.table(t).bulkAdd(j.data![t]);
+    }
+  });
+}
+
+export async function wipeAll() {
+  await db.transaction('rw', TABLES.map(t => db.table(t)), async () => {
+    for (const t of TABLES) await db.table(t).clear();
+  });
+}

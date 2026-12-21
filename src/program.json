@@ -1,0 +1,48 @@
+{
+  "schedule": {"Mon":"pushA","Tue":"pullA","Wed":"legsA","Thu":"pushB","Fri":"pullB","Sat":"legsB","Sun":"rest"},
+  "workouts": {
+    "pushA": {"name":"Push A","exercises":[
+      {"id":"bench","name":"Barbell bench press","sets":3,"min":5,"max":8,"rir":"1-2","rest":150,"equip":"barbell","note":"Heavy day. Set safety arms just below chest; otherwise stay at 2 RIR."},
+      {"id":"ohp","name":"Standing barbell overhead press","sets":3,"min":6,"max":10,"rir":"1-2","rest":150,"equip":"barbell","note":"Glutes squeezed, ribs down, bar finishes over mid-foot."},
+      {"id":"dip","name":"Weighted dip","group":"A1","sets":3,"min":6,"max":10,"rir":"1-2","rest":"superset","equip":"bodyweight+belt","note":"Slight forward lean, deep stretch."},
+      {"id":"latraise","name":"DB lateral raise","group":"A2","sets":3,"min":12,"max":20,"rir":"0-1","rest":75,"equip":"dumbbell","note":"15s or 20s. Lead with elbows, no swinging."},
+      {"id":"ohtri","name":"DB overhead triceps extension","group":"B1","sets":3,"min":10,"max":15,"rir":"0-1","rest":"superset","equip":"dumbbell","note":"Single 35 lb, both hands. Lower deep behind head."},
+      {"id":"hlr","name":"Hanging leg raise","group":"B2","sets":3,"min":8,"max":15,"rir":"0-1","rest":75,"equip":"bodyweight","note":"Curl the pelvis up, don't just lift the legs."}
+    ]},
+    "pullA": {"name":"Pull A","exercises":[
+      {"id":"wpullup","name":"Weighted pull-up","sets":3,"min":5,"max":8,"rir":"1-2","rest":150,"equip":"bodyweight+belt","note":"Overhand grip. Full hang at the bottom."},
+      {"id":"bbrow","name":"Barbell bent-over row","sets":3,"min":6,"max":10,"rir":"1-2","rest":120,"equip":"barbell","note":"Torso ~45°, pull to lower ribs."},
+      {"id":"bbcurl","name":"Barbell curl","group":"A1","sets":3,"min":6,"max":10,"rir":"0-1","rest":"superset","equip":"barbell","note":"Strict — elbows at sides."},
+      {"id":"facepull","name":"Band face pull","group":"A2","sets":3,"min":15,"max":20,"rir":"0-1","rest":60,"equip":"band","note":"Band anchored to rack at face height."},
+      {"id":"hammer","name":"DB hammer curl","sets":3,"min":10,"max":15,"rir":"0-1","rest":60,"equip":"dumbbell","note":"30s."}
+    ]},
+    "legsA": {"name":"Legs A","exercises":[
+      {"id":"squat","name":"Barbell back squat","sets":3,"min":5,"max":8,"rir":"2","rest":150,"equip":"barbell","note":"Use safety arms. Keep 2 RIR in season."},
+      {"id":"rdl","name":"Romanian deadlift","sets":3,"min":6,"max":10,"rir":"2","rest":120,"equip":"barbell","note":"Hips back until hamstrings are fully stretched."},
+      {"id":"bss","name":"DB Bulgarian split squat","sets":2,"min":8,"max":12,"perSide":true,"rir":"1-2","rest":90,"equip":"dumbbell","note":"30s. Rear foot on bench."},
+      {"id":"calfA","name":"Standing calf raise","group":"A1","sets":3,"min":10,"max":15,"rir":"0-1","rest":"superset","equip":"dumbbell","note":"Single-leg holding 35. Pause 1 s at the bottom."},
+      {"id":"crunch","name":"Weighted crunch","group":"A2","sets":3,"min":10,"max":15,"rir":"0-1","rest":60,"equip":"plate","note":"10–25 lb plate on chest."}
+    ]},
+    "pushB": {"name":"Push B","exercises":[
+      {"id":"cgbp","name":"Close-grip bench press","sets":3,"min":6,"max":10,"rir":"1-2","rest":120,"equip":"barbell","note":"Hands shoulder-width."},
+      {"id":"dbpress","name":"Standing DB shoulder press","sets":3,"min":12,"max":20,"rir":"0-1","rest":90,"equip":"dumbbell","note":"30s. Take sets close to failure."},
+      {"id":"latraiseB","name":"DB lateral raise","group":"A1","sets":4,"min":12,"max":20,"rir":"0-1","rest":"superset","equip":"dumbbell","note":"Last set: add bottom-half partials after full reps fail."},
+      {"id":"wpushup","name":"Weighted push-up","group":"A2","sets":3,"min":8,"max":15,"rir":"0-1","rest":75,"equip":"bodyweight+plate","note":"Hands on dumbbells for a deeper stretch."},
+      {"id":"skull","name":"DB skull crusher","sets":3,"min":10,"max":15,"rir":"0-1","rest":60,"equip":"dumbbell","note":"Flat bench, 20s or 30s. Lower behind head."}
+    ]},
+    "pullB": {"name":"Pull B","exercises":[
+      {"id":"chinup","name":"Chin-up (underhand)","sets":3,"min":6,"max":10,"rir":"1-2","rest":120,"equip":"bodyweight+belt","note":"Add weight once 10 reps are easy."},
+      {"id":"dbrow","name":"One-arm DB row","sets":3,"min":10,"max":15,"perSide":true,"rir":"0-1","rest":75,"equip":"dumbbell","note":"35 lb. Let the shoulder stretch forward."},
+      {"id":"dbcurl","name":"DB curl (supinating)","group":"A1","sets":3,"min":8,"max":12,"rir":"0-1","rest":"superset","equip":"dumbbell","note":"30s."},
+      {"id":"reardelt","name":"DB rear delt fly","group":"A2","sets":3,"min":15,"max":20,"rir":"0-1","rest":60,"equip":"dumbbell","note":"10s or 15s, bent over."},
+      {"id":"bandcurl","name":"Band behind-body curl","group":"B1","sets":2,"min":12,"max":20,"rir":"0-1","rest":"superset","equip":"band","note":"Band anchored low behind you."},
+      {"id":"rollout","name":"Barbell rollout","group":"B2","sets":3,"min":6,"max":12,"rir":"1-2","rest":60,"equip":"barbell","note":"From knees, round bumpers as an ab wheel."}
+    ]},
+    "legsB": {"name":"Legs B","exercises":[
+      {"id":"fsquat","name":"Barbell front squat","sets":3,"min":6,"max":10,"rir":"2","rest":150,"equip":"barbell","note":"Upright torso."},
+      {"id":"nordic","name":"Nordic hamstring curl","sets":3,"min":4,"max":8,"rir":"1-2","rest":120,"equip":"bodyweight","note":"Feet under loaded barbell. Lower slowly.","droppedOnGameDay":true},
+      {"id":"hipthrust","name":"Barbell hip thrust","sets":3,"min":8,"max":12,"rir":"1-2","rest":90,"equip":"barbell","note":"Upper back on bench, pause at top."},
+      {"id":"calfB","name":"Single-leg calf raise","sets":3,"min":10,"max":15,"rir":"0-1","rest":60,"equip":"dumbbell","note":"Pause 1 s at the bottom."}
+    ]}
+  }
+}
