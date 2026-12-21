@@ -3,7 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from './db';
 import { useSettings } from './hooks';
 import { addDays, dayOf, fmtDate, hasWeight, isLegs, parseYmd, scheduledWorkout, ymd } from './logic';
-import { PROGRAM, WORKOUT_IDS, exById, type WorkoutId } from './types';
+import { ACTIVITIES, PROGRAM, WORKOUT_IDS, exById, type WorkoutId } from './types';
 import { Card } from './ui';
 import { proteinStreak, weekStreak, workoutStreak } from './streaks';
 
@@ -20,6 +20,9 @@ export default function Calendar({ openSession }: { openSession: (id: number) =>
   const sets = useLiveQuery(() => db.sets.toArray(), []) ?? [];
   const bw = useLiveQuery(() => db.bodyweight.get(sel), [sel]);
   const protein = useLiveQuery(() => db.protein.where('date').equals(sel).toArray(), [sel]) ?? [];
+  const cardio = useLiveQuery(() => db.cardio.toArray(), []) ?? [];
+  const cardioDates = new Set(cardio.map(c => c.date));
+  const dayCardio = cardio.filter(c => c.date === sel);
 
   const withSets = new Set(sets.map(s => s.sessionId));
   const done = sessions.filter(s => withSets.has(s.id!) && !s.partnerId);
@@ -59,7 +62,8 @@ export default function Calendar({ openSession }: { openSession: (id: number) =>
   }
   async function del(id: number) {
     if (!confirm('Delete this workout and all its sets?')) return;
-    await db.transaction('rw', db.sessions, db.sets, async () => {
+    await db.transaction('rw', db.sessions, db.sets, db.cardio, async () => {
+      await db.cardio.where('sessionId').equals(id).delete();
       const all = [id, ...(await db.sessions.filter(s => s.linkedTo === id).toArray()).map(s => s.id!)];
       await db.sets.where('sessionId').anyOf(all).delete();
       await db.sessions.bulkDelete(all);
@@ -103,7 +107,7 @@ export default function Calendar({ openSession }: { openSession: (id: number) =>
             const k = ss[0] && kindOf(ss[0].workoutId);
             return (
               <button key={d} role="gridcell" aria-label={`${fmtDate(d)}${ss.length ? ', ' + ss.map(s => PROGRAM.workouts[s.workoutId].name).join(', ') : ''}`}
-                className={['day', d.slice(0, 7) !== month && 'out', d === today && 'today', d === sel && 'sel', settings.gameDayDates.includes(d) && 'game'].filter(Boolean).join(' ')}
+                className={['day', d.slice(0, 7) !== month && 'out', d === today && 'today', d === sel && 'sel', settings.gameDayDates.includes(d) && 'game', cardioDates.has(d) && 'cardio'].filter(Boolean).join(' ')}
                 style={k ? { background: KIND_COLOR[k], color: '#111' } : undefined}
                 onClick={() => setSel(d)}>
                 {Number(d.slice(8))}
@@ -115,6 +119,7 @@ export default function Calendar({ openSession }: { openSession: (id: number) =>
         <div className="legend">
           {(['push', 'pull', 'legs'] as const).map(k => <span key={k}><i style={{ background: KIND_COLOR[k] }} />{k[0].toUpperCase() + k.slice(1)}</span>)}
           <span><i className="ring" />Game/meet</span>
+          <span><i style={{ background: 'var(--blue)', width: 6, height: 6 }} />Cardio</span>
         </div>
       </Card>
 
@@ -126,6 +131,11 @@ export default function Calendar({ openSession }: { openSession: (id: number) =>
           {bw && ` · ${bw.lb} lb`}
           {pTotal > 0 && ` · ${pTotal} g protein`}
         </p>
+        {dayCardio.length > 0 && (
+          <ul className="hist">
+            {dayCardio.map(c => <li key={c.id}><span>Cardio</span><span>{ACTIVITIES[c.activity].name} · {c.minutes} min{c.distance ? ` · ${c.distance} ${ACTIVITIES[c.activity].unit}` : ''}</span></li>)}
+          </ul>
+        )}
         {daySessions.map(s => {
           const ss = sets.filter(x => x.sessionId === s.id).sort((a, b) => a.timestamp - b.timestamp);
           const exIds = [...new Set(ss.map(x => x.exerciseId))];

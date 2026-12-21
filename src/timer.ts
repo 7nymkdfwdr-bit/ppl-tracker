@@ -23,7 +23,7 @@ export function unlockAudio() {
     if (ctx.state === 'suspended') void ctx.resume();
   } catch { /* no audio */ }
 }
-function beep(sound: boolean) {
+export function beep(sound = soundOn()) {
   try { navigator.vibrate?.([300, 120, 300, 120, 300]); } catch { /* ignore */ }
   if (!sound || !ctx) return;
   const t0 = ctx.currentTime;
@@ -53,6 +53,7 @@ export const timer = {
 };
 
 let sound = true;
+function soundOn() { return sound; }
 export const setTimerSound = (on: boolean) => { sound = on; };
 
 setInterval(() => {

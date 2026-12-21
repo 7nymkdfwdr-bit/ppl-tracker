@@ -186,3 +186,18 @@ svg .grid { stroke: var(--line); } svg .axis { fill: var(--muted); font-size: 12
 .pname { flex: 1; min-height: 44px; background: none; border: 0; border-bottom: 1px dashed var(--line); font-size: 17px; color: var(--ink); }
 .set.done { width: 100%; }
 main { padding-bottom: calc(250px + env(safe-area-inset-bottom)); }
+.cardio-tag { background: var(--blue); color: #08131f; }
+.status.info { color: #c9c9c9; font-weight: 500; }
+.clock { display: flex; justify-content: space-between; align-items: center; gap: 10px; background: #262626; border-radius: 12px; padding: 8px 12px; }
+.clock small { display: block; color: var(--muted); font-size: 13px; }
+.clock b { font-size: 30px; font-variant-numeric: tabular-nums; }
+.clock.work { background: #3a2412; } .clock.work b { color: var(--accent); }
+.set.cardio-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 60px; }
+.dist { display: flex; flex-direction: column; align-items: center; justify-content: center; background: #262626; border-radius: 12px; min-height: 56px; }
+.dist input { width: 100%; text-align: center; background: none; border: 0; font-size: 19px; font-weight: 700; color: var(--ink); }
+.dist small { font-size: 11px; color: var(--muted); }
+.block-label { font-size: 14px; color: var(--muted); font-weight: 700; margin: 4px 2px -4px; }
+.day.cardio::before { content: ""; position: absolute; top: 5px; left: 6px; width: 6px; height: 6px; border-radius: 50%; background: var(--blue); }
+.plan li.pre { border-left: 3px solid var(--blue); padding-left: 12px; }
+ul.msets + ul.msets { margin-top: 8px; }
+.card .set.cardio-row.cardio-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 60px; }

@@ -1,0 +1,30 @@
+{
+  "pushA": {
+    "plyo": [{"id":"mbchest","name":"Med ball chest pass","kind":"plyo","sets":3,"min":5,"max":5,"rir":"fast","rest":60,"equip":"medball","note":"Explode off the chest into a wall. Every rep fast; stop if speed drops."}],
+    "cardio": {"id":"c-pushA","activity":"run","minutes":15,"intensity":"easy","note":"Easy neighborhood run. Conversational pace: you could talk in full sentences."}
+  },
+  "pullA": {
+    "plyo": [{"id":"mbslam","name":"Med ball slam","kind":"plyo","sets":3,"min":6,"max":6,"rir":"fast","rest":60,"equip":"medball","note":"Reach tall, slam hard through the floor, catch on the bounce or pick up."}],
+    "cardio": {"id":"c-pullA","activity":"swim","minutes":15,"intensity":"easy","note":"Easy laps, any stroke. Rest at the wall as needed; keep it relaxed."}
+  },
+  "legsA": {
+    "plyo": [{"id":"boxjump","name":"Box jump","kind":"plyo","sets":3,"min":3,"max":3,"rir":"fast","rest":60,"equip":"box","note":"Land soft and quiet, stand tall, then STEP down. Log box height."}],
+    "cardio": {"id":"c-legsA","activity":"bike","minutes":10,"intensity":"easy","note":"Easy spin to flush the legs."}
+  },
+  "pushB": {
+    "plyo": [{"id":"mbrot","name":"Med ball rotational throw","kind":"plyo","sets":2,"min":5,"max":5,"perSide":true,"rir":"fast","rest":60,"equip":"medball","note":"Side-on to a wall, rotate from the hips and throw. 5 per side."}],
+    "cardio": {"id":"c-pushB","activity":"rope","minutes":8,"intensity":"intervals","intervals":{"work":30,"rest":30,"rounds":8},"note":"8 rounds: 30 s fast skipping, 30 s rest. Hard but controlled."}
+  },
+  "pullB": {
+    "plyo": [{"id":"pogo","name":"Pogo hops","kind":"plyo","sets":2,"min":15,"max":15,"rir":"fast","rest":60,"equip":"jump","note":"Quick, stiff-ankle hops in place. Minimal knee bend, bounce off the balls of the feet."}],
+    "cardio": {"id":"c-pullB","activity":"bike","minutes":20,"intensity":"easy","note":"Steady easy ride. Conversational effort."}
+  },
+  "legsB": {
+    "plyo": [{"id":"broad","name":"Broad jump","kind":"plyo","sets":3,"min":3,"max":3,"rir":"fast","rest":60,"equip":"jump","note":"Swing arms, jump forward as far as you can, stick the landing. Reset between reps."}],
+    "cardio": {"id":"c-legsB","activity":"bike","minutes":10,"intensity":"easy","note":"Easy cool-down spin."}
+  },
+  "rest": {
+    "plyo": [],
+    "cardio": {"id":"c-rest","activity":"swim","minutes":20,"intensity":"easy","optional":true,"note":"Optional recovery: easy swim or walk, 20–30 min. Skip it if you're beat."}
+  }
+}

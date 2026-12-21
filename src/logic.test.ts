@@ -132,3 +132,30 @@ describe('csv', () => {
     expect(toCsv(['a', 'b'], [['x,y', 'say "hi"']])).toBe('a,b\r\n"x,y","say ""hi"""\r\n');
   });
 });
+
+import { conditioningFor } from './logic';
+describe('conditioning', () => {
+  const o = { gameWindow: false, deload: false, short: false };
+  it('Thursday has rotational throws and rope intervals', () => {
+    const c = conditioningFor('pushB', o);
+    expect(c.plyo[0].id).toBe('mbrot');
+    expect(c.cardio).toMatchObject({ activity: 'rope', intensity: 'intervals', intervals: { rounds: 8 } });
+  });
+  it('game window: no plyos, easy optional cardio, no rope intervals', () => {
+    const c = conditioningFor('pushB', { ...o, gameWindow: true });
+    expect(c.plyo).toEqual([]);
+    expect(c.cardio).toMatchObject({ activity: 'bike', intensity: 'easy', optional: true, minutes: 8 });
+    expect(c.cardio!.intervals).toBeUndefined();
+  });
+  it('deload halves plyo sets and cardio', () => {
+    const c = conditioningFor('pullB', { ...o, deload: true });
+    expect(c.plyo[0].sets).toBe(1); expect(c.cardio!.minutes).toBe(10);
+  });
+  it('short on time drops cardio, keeps plyos', () => {
+    const c = conditioningFor('legsA', { ...o, short: true });
+    expect(c.cardio).toBeNull(); expect(c.plyo).toHaveLength(1);
+  });
+  it('rest day: optional easy cardio only', () => {
+    expect(conditioningFor('rest', o)).toMatchObject({ plyo: [], cardio: { optional: true } });
+  });
+});

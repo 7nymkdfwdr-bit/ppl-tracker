@@ -4,13 +4,16 @@ import { useSettings } from './hooks';
 import { fmtDate, ymd } from './logic';
 import { Card, Toggle } from './ui';
 import PlateCalc from './PlateCalc';
-import { bodyweightCsv, proteinCsv, workoutsCsv } from './csv';
+import { bodyweightCsv, cardioCsv, proteinCsv, workoutsCsv } from './csv';
 
 const RULES: [string, string][] = [
   ['Progression', 'Keep the same weight until every set hits the top of the rep range, then add the smallest jump.'],
   ['RIR', 'Reps you had left in the tank. 1–2 RIR on big barbell lifts, 0–1 on isolation work. No true failure on solo squat or bench.'],
   ['Supersets', 'Do A1, then A2, then rest 60–90 s.'],
   ['Warm-up', '2 min of jump rope, then sets at ~50% and ~75% of working weight on the first lift.'],
+  ['Plyometrics', 'After the warm-up, before lifting, while fresh. Low volume in season. Every rep fast and full effort with full rest; stop a set when height or speed drops. Land soft; step down from the box.'],
+  ['Cardio', 'After lifting. Mostly easy (you can talk in full sentences); one interval session a week (Thursday jump rope). Sunday: optional easy swim or walk.'],
+  ['Game/meet days', 'On a game or meet day and the day before: no plyos or intervals; cardio easy and optional.'],
   ['Short on time', 'Drop the last exercise, never the first.'],
   ['Basketball/track', 'On game or meet days and the day before, reduce or skip Legs.'],
   ['Deload', 'If lifts stall 2 weeks in a row, do one week at half the sets and 3 RIR.'],
@@ -108,6 +111,7 @@ export default function More() {
           <button className="btn" onClick={() => csv('workouts', workoutsCsv)}>Workouts CSV</button>
           <button className="btn" onClick={() => csv('bodyweight', bodyweightCsv)}>Bodyweight CSV</button>
           <button className="btn" onClick={() => csv('protein', proteinCsv)}>Protein CSV</button>
+          <button className="btn" onClick={() => csv('cardio', cardioCsv)}>Cardio CSV</button>
         </div>
         <input ref={file} type="file" accept="application/json,.json" hidden onChange={e => { const f = e.target.files?.[0]; if (f) void doImport(f); e.target.value = ''; }} />
         {msg && <p className="status hold" role="status">{msg}</p>}

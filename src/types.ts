@@ -1,11 +1,12 @@
 import program from './program.json';
+import conditioning from './conditioning.json';
 import type { Plate } from './plates';
 
-export type Equip = 'barbell' | 'dumbbell' | 'bodyweight' | 'bodyweight+belt' | 'bodyweight+plate' | 'band' | 'plate';
+export type Equip = 'barbell' | 'dumbbell' | 'bodyweight' | 'bodyweight+belt' | 'bodyweight+plate' | 'band' | 'plate' | 'medball' | 'box' | 'jump';
 export interface Exercise {
   id: string; name: string; group?: string; sets: number; min: number; max: number;
   perSide?: boolean; rir: string; rest: number | 'superset'; equip: Equip; note: string;
-  droppedOnGameDay?: boolean;
+  droppedOnGameDay?: boolean; kind?: 'plyo';
 }
 export interface Workout { name: string; exercises: Exercise[] }
 export type WorkoutId = 'pushA' | 'pullA' | 'legsA' | 'pushB' | 'pullB' | 'legsB';
@@ -17,9 +18,20 @@ export const PROGRAM = program as unknown as {
 };
 export const WORKOUT_IDS = Object.keys(PROGRAM.workouts) as WorkoutId[];
 export const ALL_EXERCISES: Exercise[] = WORKOUT_IDS.flatMap(w => PROGRAM.workouts[w].exercises);
-export const exById = (id: string) => ALL_EXERCISES.find(e => e.id === id);
+export type Activity = 'run' | 'bike' | 'swim' | 'rope' | 'walk';
+export interface CardioPlan {
+  id: string; activity: Activity; minutes: number; intensity: 'easy' | 'intervals'; note: string;
+  intervals?: { work: number; rest: number; rounds: number }; optional?: boolean;
+}
+export const CONDITIONING = conditioning as unknown as Record<WorkoutId | 'rest', { plyo: Exercise[]; cardio: CardioPlan }>;
+export const ALL_PLYOS: Exercise[] = Object.values(CONDITIONING).flatMap(c => c.plyo);
+export const exById = (id: string) => ALL_EXERCISES.find(e => e.id === id) ?? ALL_PLYOS.find(e => e.id === id);
+export interface CardioLog { id?: number; date: string; sessionId?: number; activity: Activity; minutes: number; distance?: number; planId?: string; timestamp: number }
+export const ACTIVITIES: Record<Activity, { name: string; unit?: 'mi' | 'yd' }> = {
+  run: { name: 'Run', unit: 'mi' }, bike: { name: 'Bike', unit: 'mi' }, swim: { name: 'Swim', unit: 'yd' }, rope: { name: 'Jump rope' }, walk: { name: 'Walk', unit: 'mi' },
+};
 
-export interface Session { id?: number; date: string; workoutId: WorkoutId; gameDay: boolean; deload: boolean; short?: boolean; completedAt?: number; partnerId?: string; linkedTo?: number }
+export interface Session { id?: number; date: string; workoutId: WorkoutId; gameDay: boolean; deload: boolean; short?: boolean; completedAt?: number; partnerId?: string; linkedTo?: number; gameWindow?: boolean }
 export interface SetLog { id?: number; sessionId: number; exerciseId: string; setIndex: number; weight: number; reps: number; timestamp: number }
 export interface BodyweightEntry { date: string; lb: number }
 export interface ProteinEntry { id?: number; date: string; grams: number }

@@ -1,4 +1,4 @@
-import { PROGRAM, type Day, type Exercise, type SetLog, type WorkoutId, type BodyweightEntry } from './types';
+import { CONDITIONING, PROGRAM, type CardioPlan, type Day, type Exercise, type SetLog, type WorkoutId, type BodyweightEntry } from './types';
 
 // ---------- dates (local time, never UTC) ----------
 export const ymd = (d = new Date()) =>
@@ -31,13 +31,17 @@ const DEFAULT_WEIGHT: Record<string, number> = {
 export function defaultWeight(ex: Exercise) {
   if (ex.id in DEFAULT_WEIGHT) return DEFAULT_WEIGHT[ex.id];
   if (ex.equip === 'barbell') return 45;
+  if (ex.equip === 'medball') return 10;
+  if (ex.equip === 'box') return 20;
   return 0;
 }
-export const hasWeight = (ex: Exercise) => ex.equip !== 'band';
+export const hasWeight = (ex: Exercise) => ex.equip !== 'band' && ex.equip !== 'jump';
 export const weightLabel = (ex: Exercise) =>
-  ex.equip.startsWith('bodyweight') ? '+lb' : 'lb';
+  ex.equip.startsWith('bodyweight') ? '+lb' : ex.equip === 'box' ? 'in box' : ex.equip === 'medball' ? 'lb ball' : 'lb';
 
 export function stepWeight(ex: Exercise, w: number, dir: 1 | -1) {
+  if (ex.equip === 'box') return Math.max(0, w + dir * 2);
+  if (ex.equip === 'medball') return Math.max(0, w + dir * 2);
   if (ex.equip === 'dumbbell') {
     const opts = dbOptions(ex);
     if (dir > 0) return opts.find(o => o > w) ?? opts[opts.length - 1];
@@ -102,10 +106,12 @@ export type Status =
   | { kind: 'new'; text: string }
   | { kind: 'add'; text: string; next: number | null }
   | { kind: 'hold'; text: string }
-  | { kind: 'stalled'; text: string };
+  | { kind: 'stalled'; text: string }
+  | { kind: 'info'; text: string };
 
 /** history: oldest → newest, only sessions where this exercise has logged sets. */
 export function progression(ex: Exercise, history: SessionPerf[]): Status {
+  if (ex.kind === 'plyo') return { kind: 'info', text: 'Power work: every rep fast and full effort, full rest. Stop the set if height or speed drops. Never to fatigue.' };
   const h = history.filter(p => p.sets.length);
   if (!h.length) return { kind: 'new', text: `First time — pick a weight you can do for ${ex.min}–${ex.max} reps.` };
   const last = h[h.length - 1];
@@ -161,4 +167,24 @@ export function weeklyTrend(entries: BodyweightEntry[], today = ymd()) {
     else if (change < 0.25) flag = 'Below +0.25 lb/wk — eat slightly more.';
   }
   return { avg, change, flag };
+}
+
+// ---------- conditioning (plyos before lifting, cardio after) ----------
+export interface CondOpts { gameWindow: boolean; deload: boolean; short: boolean }
+export function conditioningFor(day: WorkoutId | 'rest', o: CondOpts): { plyo: PlannedExercise[]; cardio: CardioPlan | null } {
+  const c = CONDITIONING[day];
+  let plyo: PlannedExercise[] = c.plyo.map(e => ({ ...e, baseSets: e.sets }));
+  let cardio: CardioPlan | null = { ...c.cardio };
+  if (o.gameWindow) {
+    plyo = [];
+    cardio = { ...cardio, intensity: 'easy', intervals: undefined, activity: cardio.activity === 'rope' ? 'bike' : cardio.activity,
+      minutes: Math.min(cardio.minutes, 10), optional: true, note: 'Game/meet window: no jumping or intervals. Easy and optional.' };
+  }
+  if (o.deload) {
+    plyo = plyo.map(e => ({ ...e, sets: Math.ceil(e.sets / 2) }));
+    if (cardio) cardio = { ...cardio, minutes: Math.ceil(cardio.minutes / 2),
+      intervals: cardio.intervals && { ...cardio.intervals, rounds: Math.ceil(cardio.intervals.rounds / 2) } };
+  }
+  if (o.short && day !== 'rest') cardio = null;
+  return { plyo, cardio };
 }

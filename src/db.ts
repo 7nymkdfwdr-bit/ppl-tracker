@@ -1,5 +1,5 @@
 import Dexie, { type Table } from 'dexie';
-import type { Session, SetLog, BodyweightEntry, ProteinEntry, Settings } from './types';
+import type { Session, SetLog, BodyweightEntry, ProteinEntry, Settings, CardioLog } from './types';
 import { DEFAULT_PLATES, DEFAULT_BAR } from './plates';
 
 class DB extends Dexie {
@@ -8,6 +8,7 @@ class DB extends Dexie {
   bodyweight!: Table<BodyweightEntry, string>;
   protein!: Table<ProteinEntry, number>;
   kv!: Table<{ key: string; value: unknown }, string>;
+  cardio!: Table<CardioLog, number>;
   constructor() {
     super('ppl-tracker');
     this.version(1).stores({
@@ -17,6 +18,7 @@ class DB extends Dexie {
       protein: '++id, date',
       kv: 'key',
     });
+    this.version(2).stores({ cardio: '++id, date, sessionId' });
   }
 }
 export const db = new DB();
@@ -29,7 +31,7 @@ export async function getSettings(): Promise<Settings> {
 }
 export async function saveSettings(s: Settings) { await db.kv.put({ key: 'settings', value: s }); }
 
-const TABLES = ['sessions', 'sets', 'bodyweight', 'protein', 'kv'] as const;
+const TABLES = ['sessions', 'sets', 'bodyweight', 'protein', 'kv', 'cardio'] as const;
 
 export async function exportAll() {
   const data: Record<string, unknown[]> = {};

@@ -2,11 +2,12 @@ import { useMemo, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from './db';
 import { useHistories, useSettings } from './hooks';
-import { fmtDate, fmtRest, groups, hasWeight, plan, prefill, progression, stepWeight, weightLabel, type PlannedExercise, type SessionPerf } from './logic';
+import { conditioningFor, fmtDate, fmtRest, groups, hasWeight, plan, prefill, progression, stepWeight, weightLabel, type PlannedExercise, type SessionPerf } from './logic';
 import { PROGRAM, type SetLog } from './types';
 import { timer, unlockAudio, useWakeLock } from './timer';
 import { Card, Stepper } from './ui';
 import { describe, loadBar } from './plates';
+import CardioCard from './CardioCard';
 
 type Draft = Record<string, { weight: number; reps: number }>;
 interface Person { key: string; who: string; name: string; sessionId: number; partner: boolean }
@@ -17,12 +18,14 @@ export default function SessionView({ id, close }: { id: number; close: () => vo
   const ids = [id, ...(linked ?? []).map(s => s.id!)];
   const sets = useLiveQuery(() => db.sets.where('sessionId').anyOf(ids).toArray(), [ids.join(',')]);
   const histories = useHistories(ids);
+  const cardioLogged = useLiveQuery(() => db.cardio.where('sessionId').equals(id).count(), [id]) ?? 0;
   const [settings] = useSettings();
   const [draft, setDraft] = useState<Draft>({});
   useWakeLock(settings.keepAwake);
 
   const list = useMemo(() => session ? plan(session.workoutId, { gameDay: session.gameDay, deload: session.deload, short: !!session.short }) : [], [session]);
-  if (!session || !sets || !histories || !linked) return <div className="page"><p className="muted">Loading…</p></div>;
+  const cond = useMemo(() => session ? conditioningFor(session.workoutId, { gameWindow: session.gameWindow ?? session.gameDay, deload: session.deload, short: !!session.short }) : null, [session]);
+  if (!session || !sets || !histories || !linked || !cond) return <div className="page"><p className="muted">Loading…</p></div>;
 
   const people: Person[] = [
     { key: '', who: 'me', name: 'You', sessionId: id, partner: false },
@@ -56,42 +59,20 @@ export default function SessionView({ id, close }: { id: number; close: () => vo
     await db.sets.delete(s.id!);
   }
   async function addPartner(pid: string) {
-    await db.sessions.add({ date: session!.date, workoutId: session!.workoutId, gameDay: session!.gameDay, deload: session!.deload, short: session!.short, partnerId: pid, linkedTo: id });
+    await db.sessions.add({ date: session!.date, workoutId: session!.workoutId, gameDay: session!.gameDay, gameWindow: session!.gameWindow, deload: session!.deload, short: session!.short, partnerId: pid, linkedTo: id });
   }
   async function finish() {
     timer.stop();
+    const cardioCount = await db.cardio.where('sessionId').equals(id).count();
     for (const p of people) {
-      const has = sets!.some(s => s.sessionId === p.sessionId);
+      const has = sets!.some(s => s.sessionId === p.sessionId) || (!p.partner && cardioCount > 0);
       if (!has) await db.sessions.delete(p.sessionId);
       else await db.sessions.update(p.sessionId, { completedAt: Date.now() });
     }
     close();
   }
 
-  const mine = sets.filter(s => s.sessionId === id).length;
-  const total = list.reduce((a, e) => a + e.sets, 0);
-
-  return (
-    <div className="page">
-      <header className="hero row">
-        <div>
-          <small>{fmtDate(session.date)}</small>
-          <h1>{PROGRAM.workouts[session.workoutId].name}</h1>
-          <small className="muted">{[multi && 'With ' + people.slice(1).map(p => p.name).join(', '), session.gameDay && 'Game day', session.deload && 'Deload', session.short && 'Short'].filter(Boolean).join(' · ')}</small>
-        </div>
-        <div className="count"><b>{mine}</b>/{total}<small>your sets</small></div>
-      </header>
-
-      {notJoined.length > 0 && (
-        <div className="plist">
-          {notJoined.map(p => <button key={p.id} className="chip" onClick={() => addPartner(p.id)}>+ {p.name} joins</button>)}
-        </div>
-      )}
-
-      {groups(list).map(g => (
-        <div key={g[0].id} className={g.length > 1 ? 'superset' : ''}>
-          {g.length > 1 && <div className="ss-label">Superset {g[0].group![0]} — do {g.map(e => e.group).join(', then ')}, then rest</div>}
-          {g.map(ex => (
+  const renderEx = (ex: PlannedExercise) => (
             <Card key={ex.id} className="ex">
               <div className="ex-head">
                 {ex.group && <span className="tag">{ex.group}</span>}
@@ -147,11 +128,41 @@ export default function SessionView({ id, close }: { id: number; close: () => vo
                 );
               }))}
             </Card>
-          ))}
+  );
+
+  const mine = sets.filter(s => s.sessionId === id).length;
+  const total = [...cond.plyo, ...list].reduce((a, e) => a + e.sets, 0);
+
+  return (
+    <div className="page">
+      <header className="hero row">
+        <div>
+          <small>{fmtDate(session.date)}</small>
+          <h1>{PROGRAM.workouts[session.workoutId].name}</h1>
+          <small className="muted">{[multi && 'With ' + people.slice(1).map(p => p.name).join(', '), session.gameDay && 'Game day', session.deload && 'Deload', session.short && 'Short'].filter(Boolean).join(' · ')}</small>
+        </div>
+        <div className="count"><b>{mine}</b>/{total}<small>your sets</small></div>
+      </header>
+
+      {notJoined.length > 0 && (
+        <div className="plist">
+          {notJoined.map(p => <button key={p.id} className="chip" onClick={() => addPartner(p.id)}>+ {p.name} joins</button>)}
+        </div>
+      )}
+
+      {cond.plyo.length > 0 && <p className="block-label">Power — before lifting (after the jump-rope warm-up)</p>}
+      {cond.plyo.map(renderEx)}
+      {cond.plyo.length > 0 && <p className="block-label">Lifting</p>}
+      {groups(list).map(g => (
+        <div key={g[0].id} className={g.length > 1 ? 'superset' : ''}>
+          {g.length > 1 && <div className="ss-label">Superset {g[0].group![0]} — do {g.map(e => e.group).join(', then ')}, then rest</div>}
+          {g.map(renderEx)}
         </div>
       ))}
 
-      <button className="btn primary big" onClick={finish}>{sets.length ? 'Finish workout' : 'Close (nothing logged)'}</button>
+      {cond.cardio && <CardioCard plan={cond.cardio} date={session.date} sessionId={id} />}
+
+      <button className="btn primary big" onClick={finish}>{sets.length || cardioLogged ? 'Finish workout' : 'Close (nothing logged)'}</button>
       <button className="btn ghost" onClick={close}>Back (keep open)</button>
     </div>
   );

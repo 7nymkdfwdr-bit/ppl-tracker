@@ -4,6 +4,7 @@ import { db } from './db';
 import { addDays, fmtDate, ymd } from './logic';
 import { MUSCLES, loggedSets, plannedWeek, weekStart } from './muscles';
 import { Card } from './ui';
+import { CONDITIONING } from './types';
 
 const fmt = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
 
@@ -14,11 +15,14 @@ export default function WeeklyMuscles({ person = '' }: { person?: string }) {
   const data = useLiveQuery(async () => {
     const [sessions, sets] = await Promise.all([db.sessions.where('date').between(from, to, true, true).toArray(), db.sets.toArray()]);
     const dates = new Map(sessions.filter(s => (s.partnerId ?? '') === person).map(s => [s.id!, s.date]));
-    return loggedSets(sets, id => dates.get(id), from, to);
+    const cardioMin = person ? 0 : (await db.cardio.where('date').between(from, to, true, true).toArray()).reduce((a, c) => a + c.minutes, 0);
+    return { t: loggedSets(sets, id => dates.get(id), from, to), cardioMin };
   }, [from, to, person]);
   const plan = plannedWeek();
-  const scale = Math.max(...MUSCLES.map(m => Math.max(plan[m], data?.[m] ?? 0)));
-  const total = data ? MUSCLES.reduce((a, m) => a + data[m], 0) : 0;
+  const t = data?.t;
+  const scale = Math.max(...MUSCLES.map(m => Math.max(plan[m], t?.[m] ?? 0)));
+  const total = t ? MUSCLES.reduce((a, m) => a + t[m], 0) : 0;
+  const cardioPlan = Object.values(CONDITIONING).reduce((a, c) => a + (c.cardio.optional ? 0 : c.cardio.minutes), 0);
 
   return (
     <Card>
@@ -30,7 +34,7 @@ export default function WeeklyMuscles({ person = '' }: { person?: string }) {
       <p className="muted small">{from === thisWeek ? 'This week' : 'Week'} · {fmtDate(from)} – {fmtDate(to)}</p>
       <ul className="msets">
         {MUSCLES.map(m => {
-          const v = data?.[m] ?? 0, p = plan[m];
+          const v = t?.[m] ?? 0, p = plan[m];
           return (
             <li key={m}>
               <span className="mn">{m}</span>
@@ -43,6 +47,13 @@ export default function WeeklyMuscles({ person = '' }: { person?: string }) {
           );
         })}
       </ul>
+      {!person && (
+        <ul className="msets"><li>
+          <span className="mn">Cardio</span>
+          <span className="mbar" aria-hidden><i className="plan" style={{ width: '100%' }} /><i className={'done' + ((data?.cardioMin ?? 0) >= cardioPlan ? ' full' : '')} style={{ width: Math.min(100, ((data?.cardioMin ?? 0) / cardioPlan) * 100) + '%' }} /></span>
+          <span className="mv"><b>{data?.cardioMin ?? 0}</b>/{cardioPlan} min</span>
+        </li></ul>
+      )}
       <p className="muted small">Logged / planned for a full program week. Main muscle = 1 per set, helper muscle = ½ (e.g. bench: chest 1, triceps ½). {fmt(total)} muscle-sets logged.</p>
     </Card>
   );

@@ -1,6 +1,6 @@
 import { db, getSettings } from './db';
-import { e1rm } from './logic';
-import { PROGRAM, exById } from './types';
+import { e1rm, hasWeight } from './logic';
+import { ACTIVITIES, PROGRAM, exById } from './types';
 
 const cell = (v: unknown) => {
   const s = v == null ? '' : String(v);
@@ -19,11 +19,16 @@ export async function workoutsCsv() {
     .map(s => {
       const sess = byId.get(s.sessionId)!, ex = exById(s.exerciseId);
       return [sess.date, who(sess.partnerId), PROGRAM.workouts[sess.workoutId]?.name ?? sess.workoutId, ex?.name ?? s.exerciseId, s.setIndex + 1,
-        ex?.equip === 'band' ? '' : s.weight, s.reps, ex?.perSide ? 'yes' : '', ex?.equip ?? '',
-        ex?.equip === 'band' ? '' : Math.round(e1rm(s.weight, s.reps) * 10) / 10,
+        ex && !hasWeight(ex) ? '' : s.weight, s.reps, ex?.perSide ? 'yes' : '', ex?.equip ?? '',
+        !ex || !hasWeight(ex) || ex.kind === 'plyo' ? '' : Math.round(e1rm(s.weight, s.reps) * 10) / 10,
         sess.gameDay ? 'yes' : '', sess.deload ? 'yes' : '', new Date(s.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })];
     });
   return toCsv(['date', 'person', 'workout', 'exercise', 'set', 'weight_lb', 'reps', 'per_side', 'equipment', 'est_1rm_lb', 'game_day', 'deload', 'time'], rows);
+}
+
+export async function cardioCsv() {
+  const rows = (await db.cardio.orderBy('date').toArray()).map(c => [c.date, ACTIVITIES[c.activity].name, c.minutes, c.distance ?? '', c.distance ? ACTIVITIES[c.activity].unit : '', c.sessionId != null ? 'after lifting' : 'standalone']);
+  return toCsv(['date', 'activity', 'minutes', 'distance', 'unit', 'when'], rows);
 }
 
 export async function bodyweightCsv() {

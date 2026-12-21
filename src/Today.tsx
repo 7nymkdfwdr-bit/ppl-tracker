@@ -2,10 +2,12 @@ import { useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from './db';
 import { useHistory, useSettings } from './hooks';
-import { addDays, fmtDate, fmtRest, gameDayActive, groups, isLegs, plan, progression, scheduledWorkout, ymd } from './logic';
+import { addDays, conditioningFor, fmtDate, fmtRest, gameDayActive, groups, isLegs, plan, progression, scheduledWorkout, ymd } from './logic';
 import { ALL_EXERCISES, PROGRAM, WORKOUT_IDS, type WorkoutId } from './types';
 import { Card, Toggle } from './ui';
 import { workoutStreak } from './streaks';
+import CardioCard from './CardioCard';
+import { ACTIVITIES } from './types';
 
 export default function Today({ openSession }: { openSession: (id: number) => void }) {
   const today = ymd();
@@ -33,13 +35,14 @@ export default function Today({ openSession }: { openSession: (id: number) => vo
 
   async function start(w: WorkoutId) {
     // fresh object per add: Dexie writes the new id back into the object it is given
-    const base = () => ({ date: today, workoutId: w, gameDay: isLegs(w) && gameDay, deload: settings.deloadWeek, short });
+    const base = () => ({ date: today, workoutId: w, gameDay: isLegs(w) && gameDay, gameWindow: gameDay, deload: settings.deloadWeek, short });
     const id = await db.sessions.add(base());
     for (const pid of withP) if (settings.partners.some(p => p.id === pid)) await db.sessions.add({ ...base(), partnerId: pid, linkedTo: id });
     openSession(id);
   }
 
   const list = choice === 'rest' ? [] : plan(choice, { gameDay, deload: settings.deloadWeek, short });
+  const cond = conditioningFor(choice, { gameWindow: gameDay, deload: settings.deloadWeek, short });
 
   return (
     <div className="page">
@@ -103,11 +106,21 @@ export default function Today({ openSession }: { openSession: (id: number) => vo
       </Card>
 
       {choice === 'rest' ? (
-        <Card><p>Recover. Log bodyweight and protein on the Body tab.</p></Card>
+        <>
+          <Card><p>Recover. Log bodyweight and protein on the Body tab.</p></Card>
+          {cond.cardio && <CardioCard plan={cond.cardio} date={today} title="Recovery cardio" />}
+        </>
       ) : (
         <Card>
           <h2>Plan</h2>
           <ol className="plan">
+            {cond.plyo.map(e => (
+              <li key={e.id} className="pre">
+                <span className="tag cardio-tag">Power</span>
+                <b>{e.name}</b>
+                <span>{e.sets} × {e.min}{e.perSide ? '/side' : ''} · before lifting · rest {fmtRest(e.rest)}</span>
+              </li>
+            ))}
             {groups(list).map(g => g.map((e, i) => (
               <li key={e.id} className={g.length > 1 ? 'ss' + (i ? ' ss2' : '') : ''}>
                 {e.group && <span className="tag">{e.group}</span>}
@@ -115,6 +128,13 @@ export default function Today({ openSession }: { openSession: (id: number) => vo
                 <span>{e.sets} × {e.min}–{e.max}{e.perSide ? '/side' : ''} · {e.rir} RIR · {fmtRest(e.rest)}</span>
               </li>
             )))}
+            {cond.cardio && (
+              <li className="pre">
+                <span className="tag cardio-tag">{cond.cardio.optional ? 'Optional' : 'Cardio'}</span>
+                <b>{ACTIVITIES[cond.cardio.activity].name}</b>
+                <span>{cond.cardio.intensity === 'intervals' && cond.cardio.intervals ? `${cond.cardio.intervals.rounds} × ${cond.cardio.intervals.work}s on / ${cond.cardio.intervals.rest}s off` : `${cond.cardio.minutes} min easy`} · after lifting</span>
+              </li>
+            )}
           </ol>
         </Card>
       )}
