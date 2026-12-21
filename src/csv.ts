@@ -1,0 +1,37 @@
+import { db } from './db';
+import { e1rm } from './logic';
+import { PROGRAM, exById } from './types';
+
+const cell = (v: unknown) => {
+  const s = v == null ? '' : String(v);
+  return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+};
+export const toCsv = (header: string[], rows: unknown[][]) =>
+  [header, ...rows].map(r => r.map(cell).join(',')).join('\r\n') + '\r\n';
+
+export async function workoutsCsv() {
+  const [sessions, sets] = await Promise.all([db.sessions.toArray(), db.sets.toArray()]);
+  const byId = new Map(sessions.map(s => [s.id!, s]));
+  const rows = sets
+    .filter(s => byId.has(s.sessionId))
+    .sort((a, b) => byId.get(a.sessionId)!.date.localeCompare(byId.get(b.sessionId)!.date) || a.timestamp - b.timestamp)
+    .map(s => {
+      const sess = byId.get(s.sessionId)!, ex = exById(s.exerciseId);
+      return [sess.date, PROGRAM.workouts[sess.workoutId]?.name ?? sess.workoutId, ex?.name ?? s.exerciseId, s.setIndex + 1,
+        ex?.equip === 'band' ? '' : s.weight, s.reps, ex?.perSide ? 'yes' : '', ex?.equip ?? '',
+        ex?.equip === 'band' ? '' : Math.round(e1rm(s.weight, s.reps) * 10) / 10,
+        sess.gameDay ? 'yes' : '', sess.deload ? 'yes' : '', new Date(s.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })];
+    });
+  return toCsv(['date', 'workout', 'exercise', 'set', 'weight_lb', 'reps', 'per_side', 'equipment', 'est_1rm_lb', 'game_day', 'deload', 'time'], rows);
+}
+
+export async function bodyweightCsv() {
+  const rows = (await db.bodyweight.orderBy('date').toArray()).map(e => [e.date, e.lb]);
+  return toCsv(['date', 'bodyweight_lb'], rows);
+}
+
+export async function proteinCsv() {
+  const totals = new Map<string, number>();
+  for (const p of await db.protein.toArray()) totals.set(p.date, (totals.get(p.date) ?? 0) + p.grams);
+  return toCsv(['date', 'protein_g'], [...totals].sort((a, b) => a[0].localeCompare(b[0])));
+}

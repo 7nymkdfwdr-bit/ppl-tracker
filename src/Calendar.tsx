@@ -5,6 +5,7 @@ import { useSettings } from './hooks';
 import { addDays, dayOf, fmtDate, hasWeight, isLegs, parseYmd, scheduledWorkout, ymd } from './logic';
 import { PROGRAM, WORKOUT_IDS, exById, type WorkoutId } from './types';
 import { Card } from './ui';
+import { proteinStreak, weekStreak, workoutStreak } from './streaks';
 
 export const KIND_COLOR = { push: 'var(--accent)', pull: 'var(--blue)', legs: 'var(--green)' } as const;
 export const kindOf = (w: WorkoutId) => (w.startsWith('push') ? 'push' : w.startsWith('pull') ? 'pull' : 'legs');
@@ -36,11 +37,14 @@ export default function Calendar({ openSession }: { openSession: (id: number) =>
   const inMonth = done.filter(s => s.date.startsWith(month)).length;
   const weekStart = addDays(today, -parseYmd(today).getDay());
   const thisWeek = new Set(done.filter(s => s.date >= weekStart && s.date <= today).map(s => s.date)).size;
-  let streak = 0; // consecutive scheduled training days done (rest days skipped), counting back from today/yesterday
-  for (let d = byDate.has(today) ? today : addDays(today, -1), n = 0; n < 400; d = addDays(d, -1), n++) {
-    if (scheduledWorkout(d) === 'rest' && !byDate.has(d)) continue;
-    if (byDate.has(d)) streak++; else break;
-  }
+  const doneDates = new Set(byDate.keys());
+  const wk = workoutStreak(doneDates, today);
+  const pw = weekStreak(doneDates, today);
+  const allProtein = useLiveQuery(() => db.protein.toArray(), []) ?? [];
+  const pTotals = new Map<string, number>();
+  for (const x of allProtein) pTotals.set(x.date, (pTotals.get(x.date) ?? 0) + x.grams);
+  const pr = proteinStreak(pTotals, today);
+  const streak = wk.current;
 
   const daySessions = byDate.get(sel) ?? [];
   const planned = scheduledWorkout(sel);
@@ -68,6 +72,20 @@ export default function Calendar({ openSession }: { openSession: (id: number) =>
         <div><small>This month</small><b>{inMonth}</b></div>
         <div><small>Streak</small><b>{streak}</b></div>
       </div>
+
+      <Card>
+        <h2>Streaks</h2>
+        <ul className="streaks">
+          {([['Workout days', wk, 'Scheduled training days in a row. Rest days don\'t break it.'],
+            ['Perfect weeks', pw, 'Mon–Sun weeks with all 6 workouts.'],
+            ['Protein days', pr, 'Days in a row at 150 g or more.']] as const).map(([name, st, sub]) => (
+            <li key={name}>
+              <span><b>{name}</b><small>{sub}</small></span>
+              <span className="sv"><b>{st.current}</b><small>best {st.longest}</small></span>
+            </li>
+          ))}
+        </ul>
+      </Card>
 
       <Card>
         <div className="cal-head">

@@ -5,6 +5,7 @@ import { useHistory, useSettings } from './hooks';
 import { addDays, fmtDate, fmtRest, gameDayActive, groups, isLegs, plan, progression, scheduledWorkout, ymd } from './logic';
 import { ALL_EXERCISES, PROGRAM, WORKOUT_IDS, type WorkoutId } from './types';
 import { Card, Toggle } from './ui';
+import { workoutStreak } from './streaks';
 
 export default function Today({ openSession }: { openSession: (id: number) => void }) {
   const today = ymd();
@@ -22,6 +23,11 @@ export default function Today({ openSession }: { openSession: (id: number) => vo
 
   const stalled = history ? ALL_EXERCISES.filter(e => progression(e, history.get(e.id) ?? []).kind === 'stalled') : [];
   const resumable = open?.find(s => s.date === today);
+  const doneDates = useLiveQuery(async () => {
+    const ids = new Set((await db.sets.toArray()).map(x => x.sessionId));
+    return new Set((await db.sessions.toArray()).filter(s => ids.has(s.id!)).map(s => s.date));
+  }, []);
+  const streak = doneDates ? workoutStreak(doneDates, today).current : 0;
 
   async function start(w: WorkoutId) {
     const id = await db.sessions.add({ date: today, workoutId: w, gameDay: isLegs(w) && gameDay, deload: settings.deloadWeek, short });
@@ -33,7 +39,7 @@ export default function Today({ openSession }: { openSession: (id: number) => vo
   return (
     <div className="page">
       <header className="hero">
-        <small>{fmtDate(today)}</small>
+        <small>{fmtDate(today)}{streak > 0 && <> · <b className="streak-badge">{streak}-day streak</b></>}</small>
         <h1>{choice === 'rest' ? 'Rest day' : PROGRAM.workouts[choice].name}</h1>
         {choice !== scheduled && <small className="muted">Scheduled: {scheduled === 'rest' ? 'Rest' : PROGRAM.workouts[scheduled].name}</small>}
       </header>

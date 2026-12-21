@@ -4,6 +4,7 @@ import { useSettings } from './hooks';
 import { fmtDate, ymd } from './logic';
 import { Card, Toggle } from './ui';
 import PlateCalc from './PlateCalc';
+import { bodyweightCsv, proteinCsv, workoutsCsv } from './csv';
 
 const RULES: [string, string][] = [
   ['Progression', 'Keep the same weight until every set hits the top of the rep range, then add the smallest jump.'],
@@ -24,18 +25,18 @@ export default function More() {
   const file = useRef<HTMLInputElement>(null);
   const today = ymd();
 
-  async function doExport() {
-    const json = JSON.stringify(await exportAll(), null, 1);
-    const name = `ppl-backup-${today}.json`;
-    const f = new File([json], name, { type: 'application/json' });
+  async function saveFile(name: string, text: string, type: string, label: string) {
+    const f = new File([text], name, { type });
     try {
-      if (navigator.canShare?.({ files: [f] })) { await navigator.share({ files: [f], title: name }); setMsg('Backup shared.'); return; }
+      if (navigator.canShare?.({ files: [f] })) { await navigator.share({ files: [f], title: name }); setMsg(`${label} shared.`); return; }
     } catch (e) { if ((e as Error).name === 'AbortError') return; }
     const a = document.createElement('a');
     a.href = URL.createObjectURL(f); a.download = name; a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 5000);
-    setMsg('Backup downloaded.');
+    setMsg(`${label} downloaded.`);
   }
+  const doExport = async () => saveFile(`ppl-backup-${today}.json`, JSON.stringify(await exportAll(), null, 1), 'application/json', 'Backup');
+  const csv = async (kind: string, make: () => Promise<string>) => saveFile(`ppl-${kind}-${today}.csv`, await make(), 'text/csv', `${kind[0].toUpperCase() + kind.slice(1)} CSV`);
   async function doImport(f: File) {
     try {
       const data = JSON.parse(await f.text());
@@ -83,6 +84,12 @@ export default function More() {
           <button className="btn primary" onClick={doExport}>Export</button>
           <button className="btn" onClick={() => file.current?.click()}>Import</button>
           <button className="btn danger" onClick={doWipe}>Wipe</button>
+        </div>
+        <p className="muted small">CSV for spreadsheets (Excel, Numbers, Google Sheets). CSV can't be imported back; use Export for backups.</p>
+        <div className="quick">
+          <button className="btn" onClick={() => csv('workouts', workoutsCsv)}>Workouts CSV</button>
+          <button className="btn" onClick={() => csv('bodyweight', bodyweightCsv)}>Bodyweight CSV</button>
+          <button className="btn" onClick={() => csv('protein', proteinCsv)}>Protein CSV</button>
         </div>
         <input ref={file} type="file" accept="application/json,.json" hidden onChange={e => { const f = e.target.files?.[0]; if (f) void doImport(f); e.target.value = ''; }} />
         {msg && <p className="status hold" role="status">{msg}</p>}

@@ -103,3 +103,32 @@ describe('muscles', () => {
   });
   it('week starts Monday', () => { expect(weekStart('2026-12-27')).toBe('2026-12-21'); expect(weekStart('2026-12-21')).toBe('2026-12-21'); });
 });
+
+import { workoutStreak, weekStreak, proteinStreak } from './streaks';
+import { toCsv } from './csv';
+describe('streaks', () => {
+  // Mon 2026-12-14 .. Sat 12-19 all done, Sun rest, Mon 12-21 done
+  const week = ['2026-12-14', '2026-12-15', '2026-12-16', '2026-12-17', '2026-12-18', '2026-12-19'];
+  it('rest days skip, today pending does not break', () => {
+    expect(workoutStreak(new Set([...week, '2026-12-21']), '2026-12-21')).toEqual({ current: 7, longest: 7 });
+    expect(workoutStreak(new Set(week), '2026-12-21')).toEqual({ current: 6, longest: 6 });
+    expect(workoutStreak(new Set(week), '2026-12-22')).toEqual({ current: 0, longest: 6 });
+  });
+  it('missed training day breaks', () => {
+    expect(workoutStreak(new Set(['2026-12-14', '2026-12-16']), '2026-12-16')).toEqual({ current: 1, longest: 1 });
+  });
+  it('perfect weeks', () => {
+    expect(weekStreak(new Set(week), '2026-12-21')).toEqual({ current: 1, longest: 1 });
+    expect(weekStreak(new Set(week), '2026-12-28')).toEqual({ current: 0, longest: 1 });
+  });
+  it('protein', () => {
+    const t = new Map([['2026-12-19', 160], ['2026-12-20', 170], ['2026-12-21', 40]]);
+    expect(proteinStreak(t, '2026-12-21')).toEqual({ current: 2, longest: 2 });
+    expect(proteinStreak(t, '2026-12-22')).toEqual({ current: 0, longest: 2 });
+  });
+});
+describe('csv', () => {
+  it('escapes commas and quotes', () => {
+    expect(toCsv(['a', 'b'], [['x,y', 'say "hi"']])).toBe('a,b\r\n"x,y","say ""hi"""\r\n');
+  });
+});

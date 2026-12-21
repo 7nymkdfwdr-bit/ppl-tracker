@@ -164,3 +164,11 @@ svg .grid { stroke: var(--line); } svg .axis { fill: var(--muted); font-size: 12
 .mv { text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }
 .mv b { color: var(--ink); }
 .x:disabled { opacity: .3; }
+.streaks { list-style: none; margin: 0; padding: 0; }
+.streaks li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 0; border-top: 1px solid var(--line); }
+.streaks li:first-child { border-top: 0; }
+.streaks small { display: block; color: var(--muted); font-size: 13px; }
+.streaks .sv { text-align: right; flex: none; }
+.streaks .sv b { font-size: 26px; color: var(--accent); }
+.streak-badge { color: var(--accent); }
+.quick .btn { padding: 0 8px; font-size: 15px; }
