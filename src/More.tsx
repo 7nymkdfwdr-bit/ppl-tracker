@@ -1,3 +1,4 @@
+import CloudCard from './CloudCard';
 import { useRef, useState } from 'react';
 import { exportAll, importAll, wipeAll } from './db';
 import { exportSync, importSync, isSyncFile, syncCounts } from './share';
@@ -88,11 +89,13 @@ export default function More() {
       <PlateCalc />
       <GeminiSetup />
 
+      <CloudCard />
+
       <Card>
         <h2>Training partners</h2>
         <p className="muted small">Pick a partner on the Today screen before starting. Each partner gets their own weights, history, progression and set feedback. Your calendar, streaks and stats count only your sets.</p>
         <p className="muted small"><b>Partner's own app:</b> they open this same link in Safari and Add to Home Screen; they get every feature with their own data and targets.</p>
-        <p className="muted small"><b>Two-way sync:</b> tap <b>Sync</b> and AirDrop or text the file; they save it, then <b>More → Import</b>. It carries the sets you logged for them plus your own workouts, so each phone knows both of your histories and suggests the right weights. They do the same back from their phone. Syncing again only adds what's new.</p>
+        <p className="muted small"><b>Sync by file</b> (if you're not using Auto sync): tap <b>Sync</b> and AirDrop or text the file; they save it, then <b>More → Import</b>. It carries the sets you logged for them plus your own workouts, so each phone knows both of your histories and suggests the right weights. They do the same back from their phone. Syncing again only adds what's new.</p>
         <label className="field"><span>Your name (shown on partners' phones)</span>
           <input defaultValue={settings.myName ?? ''} maxLength={30} aria-label="Your name" placeholder="First name" onBlur={e => { const n = e.target.value.trim(); if (n !== (settings.myName ?? '')) update({ myName: n || undefined }); }} />
         </label>

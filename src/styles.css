@@ -256,3 +256,7 @@ h3 { font-size: 16px; margin: 8px 0 0; }
 .food-pick { width: 100%; }
 .sheet h3 { margin: 4px 0 0; }
 .send { flex: none; min-height: 44px; padding: 0 14px; }
+.err { color: #ff8a80; margin: 0; }
+.cloud h3 { margin: 6px 0 0; }
+.sync-partners li { align-items: center; }
+.cloud input[type=email] { flex: 1; min-width: 0; }

@@ -40,7 +40,7 @@ export async function saveSettings(s: Settings) { await db.kv.put({ key: 'settin
 
 const TABLES = ['sessions', 'sets', 'bodyweight', 'protein', 'kv', 'cardio', 'food', 'meals', 'products', 'foods'] as const;
 
-const PRIVATE_KV = ['gemini', 'usdaKey'];
+const PRIVATE_KV = ['gemini', 'usdaKey', 'cloudKnown'];
 
 export async function exportAll() {
   const data: Record<string, unknown[]> = {};
