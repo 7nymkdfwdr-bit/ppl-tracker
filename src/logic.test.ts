@@ -220,3 +220,24 @@ describe('food', () => {
 });
 import { normBarcode } from './food';
 it('UPC-A normalizes to EAN-13', () => { expect(normBarcode('689544001737')).toBe('0689544001737'); expect(normBarcode('0689544001737')).toBe('0689544001737'); expect(normBarcode('12345670')).toBe('12345670'); });
+import { rankModels, parsePhotoReply } from './gemini';
+describe('gemini', () => {
+  it('ranks Flash models: stable newest first, lite last, skips image/tts', () => {
+    const g = (n: string) => ({ name: 'models/' + n, supportedGenerationMethods: ['generateContent'] });
+    expect(rankModels([g('gemini-3.6-flash'), g('gemini-3.8-flash-lite'), g('gemini-3.8-flash'), g('gemini-3.9-flash-preview'), g('gemini-3.8-flash-image'), g('gemini-3.8-pro'), g('gemini-3.8-flash-tts'),
+      { name: 'models/text-embedding-004', supportedGenerationMethods: ['embedContent'] }]))
+      .toEqual(['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.9-flash-preview', 'gemini-3.8-flash-lite']);
+    expect(rankModels([g('gemini-3.8-flash'), g('gemini-flash-latest')])[0]).toBe('gemini-flash-latest');
+  });
+  it('parses reply, fills kcal, drops junk', () => {
+    const r = parsePhotoReply({ candidates: [{ content: { parts: [{ text: '```json\n{"items":[{"name":"Grilled chicken breast","grams":170,"protein":53,"carbs":0,"fat":6,"kcal":0},{"name":"","grams":10},{"name":"Rice","grams":"200","protein":5.4,"carbs":56,"fat":0.6,"kcal":260}],"notes":"rice hard to judge"}\n```' }] } }] });
+    expect(r.items).toHaveLength(2);
+    expect(r.items[0]).toMatchObject({ grams: 170, kcal: 266 });
+    expect(r.items[1]).toMatchObject({ name: 'Rice', grams: 200, kcal: 260 });
+    expect(r.notes).toBe('rice hard to judge');
+  });
+  it('throws on empty / bad JSON', () => {
+    expect(() => parsePhotoReply({ candidates: [{ content: { parts: [{ text: '{"items":[]}' }] } }] })).toThrow(/No food/);
+    expect(() => parsePhotoReply({ candidates: [{ content: { parts: [{ text: 'nope' }] } }] })).toThrow(/Couldn't read/);
+  });
+});

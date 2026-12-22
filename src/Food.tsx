@@ -4,6 +4,7 @@ import { db } from './db';
 import { kcalFrom, lookup, macroLine, normBarcode, scale, sum, type Macros, type Product, type SavedMeal } from './food';
 import { Card, Stepper } from './ui';
 import Scanner from './Scanner';
+import PhotoMeal from './PhotoMeal';
 
 const P_MIN = 150, P_MAX = 180;
 const fmtQ = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
@@ -75,7 +76,7 @@ export default function Food({ today }: { today: string }) {
   const foods = useLiveQuery(() => db.food.where('date').equals(today).toArray(), [today]) ?? [];
   const meals = useLiveQuery(() => db.meals.orderBy('name').toArray(), []) ?? [];
   const [grams, setGrams] = useState('');
-  const [mode, setMode] = useState<null | 'scan' | 'form'>(null);
+  const [mode, setMode] = useState<null | 'scan' | 'form' | 'photo'>(null);
   const [formInit, setFormInit] = useState<Partial<SavedMeal>>({});
   const [product, setProduct] = useState<Product | null>(null);
   const [open, setOpen] = useState<number | null>(null);
@@ -118,12 +119,15 @@ export default function Food({ today }: { today: string }) {
         <div><small>Calories</small><b>{tot.kcal}</b></div>
       </div>
 
-      <div className="quick two">
-        <button className="btn primary" onClick={() => { setMsg(''); setProduct(null); setMode('scan'); }}>Scan barcode</button>
+      <div className="quick">
+        <button className="btn primary" onClick={() => { setMsg(''); setProduct(null); setMode('scan'); }}>Scan</button>
+        <button className="btn" onClick={() => { setMsg(''); setProduct(null); setMode('photo'); }}>Meal photo</button>
         <button className="btn" onClick={() => { setMsg(''); setProduct(null); setFormInit({}); setMode('form'); }}>New meal</button>
       </div>
       {busy && <p className="muted small" role="status">Looking up…</p>}
       {msg && <p className="status hold" role="status">{msg}</p>}
+      {mode === 'photo' && <PhotoMeal today={today} onDone={m => { setMode(null); setMsg(m); }}
+        onNeedKey={() => { setMode(null); setMsg('Meal photos need a free Google Gemini key. Set it up in More → Meal photos (takes 2 minutes).'); }} />}
       {mode === 'scan' && <Scanner onCode={onCode} onClose={() => setMode(null)} />}
       {mode === 'form' && <MealForm key={JSON.stringify(formInit)} initial={formInit} onDone={() => { setMode(null); setFormInit({}); }} />}
       {product && <ProductSheet p={product} today={today} onDone={m => { setProduct(null); setMsg(m); }} onRescan={() => { setProduct(null); setMode('scan'); }}

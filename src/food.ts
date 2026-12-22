@@ -2,7 +2,7 @@ import { db } from './db';
 
 export interface Macros { protein: number; carbs: number; fat: number; kcal: number }
 export interface SavedMeal extends Macros { id?: number; name: string; barcode?: string }
-export interface FoodEntry extends Macros { id?: number; date: string; name: string; qty: string; source: 'meal' | 'barcode'; timestamp: number }
+export interface FoodEntry extends Macros { id?: number; date: string; name: string; qty: string; source: 'meal' | 'barcode' | 'photo'; timestamp: number }
 export interface Product { code: string; name: string; brand?: string; servingLabel?: string; servingG?: number; perServing: Macros | null; per100: Macros | null; manual?: boolean }
 
 export const ZERO: Macros = { protein: 0, carbs: 0, fat: 0, kcal: 0 };

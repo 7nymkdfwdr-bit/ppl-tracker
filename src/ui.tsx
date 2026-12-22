@@ -9,22 +9,23 @@ export function Toggle({ label, sub, on, onChange }: { label: string; sub?: stri
   );
 }
 
-export function Stepper({ value, onChange, onStep, label, decimal }: {
-  value: number; onChange: (v: number) => void; onStep: (dir: 1 | -1) => void; label: string; decimal?: boolean;
+export function Stepper({ value, onChange, onStep, label, decimal, name }: {
+  value: number; onChange: (v: number) => void; onStep: (dir: 1 | -1) => void; label: string; decimal?: boolean; name?: string;
 }) {
+  const a11y = name ?? label;
   const [text, setText] = useState(String(value));
   useEffect(() => { setText(String(value)); }, [value]);
   return (
     <div className="stepper">
-      <button aria-label={`Less ${label}`} onClick={() => onStep(-1)}>−</button>
+      <button aria-label={`Less ${a11y}`} onClick={() => onStep(-1)}>−</button>
       <label>
-        <input inputMode={decimal ? 'decimal' : 'numeric'} value={text} aria-label={label}
+        <input inputMode={decimal ? 'decimal' : 'numeric'} value={text} aria-label={a11y}
           onFocus={e => e.target.select()}
           onChange={e => { setText(e.target.value); const n = parseFloat(e.target.value); if (!isNaN(n) && n >= 0) onChange(n); }}
           onBlur={() => setText(String(value))} />
         <small>{label}</small>
       </label>
-      <button aria-label={`More ${label}`} onClick={() => onStep(1)}>+</button>
+      <button aria-label={`More ${a11y}`} onClick={() => onStep(1)}>+</button>
     </div>
   );
 }

@@ -41,17 +41,20 @@ const TABLES = ['sessions', 'sets', 'bodyweight', 'protein', 'kv', 'cardio', 'fo
 export async function exportAll() {
   const data: Record<string, unknown[]> = {};
   for (const t of TABLES) data[t] = await db.table(t).toArray();
+  data.kv = (data.kv as { key: string }[]).filter(r => r.key !== 'gemini'); // API key stays on this phone
   return { app: 'ppl-tracker', version: 1, exportedAt: new Date().toISOString(), data };
 }
 
 export async function importAll(json: unknown) {
   const j = json as { app?: string; data?: Record<string, unknown[]> };
   if (j?.app !== 'ppl-tracker' || !j.data) throw new Error('Not a PPL Tracker backup file.');
+  const keep = await db.kv.get('gemini');
   await db.transaction('rw', TABLES.map(t => db.table(t)), async () => {
     for (const t of TABLES) {
       await db.table(t).clear();
-      if (Array.isArray(j.data![t])) await db.table(t).bulkAdd(j.data![t]);
+      if (Array.isArray(j.data![t])) await db.table(t).bulkAdd(t === 'kv' ? (j.data![t] as { key: string }[]).filter(r => r.key !== 'gemini') : j.data![t]);
     }
+    if (keep) await db.kv.put(keep);
   });
 }
 
