@@ -43,7 +43,7 @@ export default function Today({ openSession }: { openSession: (id: number) => vo
   }
 
   const list = choice === 'rest' ? [] : plan(choice, { gameDay, deload: settings.deloadWeek, short });
-  const cond = conditioningFor(choice, { gameWindow: gameDay, deload: settings.deloadWeek, short });
+  const cond = conditioningFor(choice, { gameWindow: gameDay, deload: settings.deloadWeek, short, date: today });
 
   return (
     <div className="page">

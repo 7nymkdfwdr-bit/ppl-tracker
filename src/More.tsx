@@ -18,7 +18,7 @@ const RULES: [string, string][] = [
   ['Supersets', 'Do A1, then A2, then rest 60–90 s.'],
   ['Warm-up', '2 min of jump rope, then sets at ~50% and ~75% of working weight on the first lift.'],
   ['Plyometrics', 'After the warm-up, before lifting, while fresh. Low volume in season. Every rep fast and full effort with full rest; stop a set when height or speed drops. Land soft; step down from the box.'],
-  ['Cardio', 'After lifting. Mostly easy (you can talk in full sentences); one interval session a week (Thursday jump rope). Sunday: optional easy swim or walk.'],
+  ['Cardio', 'After lifting. Mostly easy (you can talk in full sentences); one interval session a week (Thursday jump rope). Sunday: optional easy walk. Until March 1, Tuesday\'s swim is an easy bike ride and Sunday\'s swim is a walk; swims come back automatically after that.'],
   ['Game/meet days', 'On a game or meet day and the day before: no plyos or intervals; cardio easy and optional.'],
   ['Short on time', 'Drop the last exercise, never the first.'],
   ['Basketball/track', 'On game or meet days and the day before, reduce or skip Legs.'],

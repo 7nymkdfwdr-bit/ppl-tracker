@@ -24,7 +24,7 @@ export default function SessionView({ id, close }: { id: number; close: () => vo
   useWakeLock(settings.keepAwake);
 
   const list = useMemo(() => session ? plan(session.workoutId, { gameDay: session.gameDay, deload: session.deload, short: !!session.short }) : [], [session]);
-  const cond = useMemo(() => session ? conditioningFor(session.workoutId, { gameWindow: session.gameWindow ?? session.gameDay, deload: session.deload, short: !!session.short }) : null, [session]);
+  const cond = useMemo(() => session ? conditioningFor(session.workoutId, { gameWindow: session.gameWindow ?? session.gameDay, deload: session.deload, short: !!session.short, date: session.date }) : null, [session]);
   if (!session || !sets || !histories || !linked || !cond) return <div className="page"><p className="muted">Loading…</p></div>;
 
   const people: Person[] = [

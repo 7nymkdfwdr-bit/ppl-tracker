@@ -133,7 +133,7 @@ describe('csv', () => {
   });
 });
 
-import { conditioningFor } from './logic';
+import { conditioningFor, SWIM_BACK } from './logic';
 describe('conditioning', () => {
   const o = { gameWindow: false, deload: false, short: false };
   it('Thursday has rotational throws and rope intervals', () => {
@@ -286,5 +286,15 @@ describe('weighed foods', () => {
     const h = parseUsdaFood({ fdcId: 1, description: 'Rice, white, cooked', foodNutrients: [{ nutrientNumber: '203', value: 2.7 }, { nutrientNumber: '204', value: 0.3 }, { nutrientNumber: '205', value: 28 }, { nutrientNumber: '958', unitName: 'KCAL', value: 130 }] })!;
     expect(h.per100.kcal).toBe(130);
     expect(parseUsdaFood({ fdcId: 2, description: 'Water', foodNutrients: [] })).toBeNull();
+  });
+});
+
+describe('swim pause until March', () => {
+  const o = { gameWindow: false, deload: false, short: false };
+  it('swaps swims before March 1, restores after', () => {
+    expect(conditioningFor('pullA', { ...o, date: '2026-12-22' }).cardio).toMatchObject({ activity: 'bike', minutes: 15, intensity: 'easy' });
+    expect(conditioningFor('rest', { ...o, date: '2027-02-28' }).cardio).toMatchObject({ activity: 'walk', optional: true });
+    expect(conditioningFor('pullA', { ...o, date: SWIM_BACK }).cardio).toMatchObject({ activity: 'swim' });
+    expect(conditioningFor('pushA', { ...o, date: '2026-12-22' }).cardio).toMatchObject({ activity: 'run' });
   });
 });

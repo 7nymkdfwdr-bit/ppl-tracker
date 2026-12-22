@@ -170,11 +170,19 @@ export function weeklyTrend(entries: BodyweightEntry[], today = ymd()) {
 }
 
 // ---------- conditioning (plyos before lifting, cardio after) ----------
-export interface CondOpts { gameWindow: boolean; deload: boolean; short: boolean }
+export interface CondOpts { gameWindow: boolean; deload: boolean; short: boolean; date?: string }
+/** No pool access until March: swims become a bike ride / walk; swims return on this date. */
+export const SWIM_BACK = '2027-03-01';
+function noSwimSwap(c: CardioPlan, date?: string): CardioPlan {
+  if (c.activity !== 'swim' || (date && date >= SWIM_BACK)) return c;
+  return c.optional
+    ? { ...c, activity: 'walk', note: 'Optional recovery: easy walk, 20–30 min. Skip it if you\'re beat. (Swims return in March.)' }
+    : { ...c, activity: 'bike', note: 'Easy spin, conversational effort. Low-impact, so your legs stay fresh. (Swims return in March.)' };
+}
 export function conditioningFor(day: WorkoutId | 'rest', o: CondOpts): { plyo: PlannedExercise[]; cardio: CardioPlan | null } {
   const c = CONDITIONING[day];
   let plyo: PlannedExercise[] = c.plyo.map(e => ({ ...e, baseSets: e.sets }));
-  let cardio: CardioPlan | null = { ...c.cardio };
+  let cardio: CardioPlan | null = noSwimSwap({ ...c.cardio }, o.date);
   if (o.gameWindow) {
     plyo = [];
     cardio = { ...cardio, intensity: 'easy', intervals: undefined, activity: cardio.activity === 'rope' ? 'bike' : cardio.activity,
