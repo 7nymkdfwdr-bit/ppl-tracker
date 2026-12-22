@@ -127,7 +127,10 @@ async function syncOnce(me: string) {
   for (const t of await teammates()) await partnerFor(t.id, t.name, s);
   const settings = await getSettings();
   const myName = settings.myName || me.split('@')[0];
-  const realmId = (await teamRealm())?.realmId;
+  const team = await teamRealm();
+  const realmId = team?.realmId;
+  // Keep the team's owner name current (partners see it).
+  if (team && norm(team.owner) === me && settings.myName && team.ownerName !== settings.myName) await cloud.realms.update(team.realmId, { ownerName: settings.myName });
   const personOf = (sess: Session): { id: string; name: string } | null => {
     if (!sess.partnerId) return { id: me, name: myName };
     if (sess.origin === 'imported') return null; // came from them; never echo
@@ -160,7 +163,7 @@ async function syncOnce(me: string) {
     const session = strip(l), rows = rowsOf(sets), hash = hashOf(session, rows);
     const key = l.shareKey ?? crypto.randomUUID();
     const remote = cloudById.get(key);
-    if (remote && remote.hash === hash) { if (l.syncHash !== hash || !l.cloudSeen || !l.shareKey) await db.sessions.update(l.id!, { shareKey: key, syncHash: hash, cloudSeen: true }); continue; }
+    if (remote && remote.hash === hash && remote.personName === person.name) { if (l.syncHash !== hash || !l.cloudSeen || !l.shareKey) await db.sessions.update(l.id!, { shareKey: key, syncHash: hash, cloudSeen: true }); continue; }
     // The cloud copy changed and ours didn't: take theirs (handled below).
     if (remote && l.syncHash && l.syncHash === hash && remote.hash !== l.syncHash) continue;
     if (deleteLocal.some(d => d.id === l.id)) continue;
