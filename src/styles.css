@@ -201,3 +201,12 @@ main { padding-bottom: calc(250px + env(safe-area-inset-bottom)); }
 .plan li.pre { border-left: 3px solid var(--blue); padding-left: 12px; }
 ul.msets + ul.msets { margin-top: 8px; }
 .card .set.cardio-row.cardio-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 60px; }
+.feel { display: grid; grid-template-columns: auto repeat(5, minmax(0, 1fr)); gap: 6px; align-items: center; margin: 6px 0 2px; }
+.feel span { font-size: 14px; color: var(--muted); padding-right: 2px; }
+.feel button { min-height: 44px; border-radius: 10px; border: 1px solid var(--line); background: #262626; font-weight: 800; font-size: 17px; }
+.advice { margin: 0; font-size: 15px; font-weight: 600; padding: 8px 10px; border-radius: 8px; border-left: 4px solid; background: #262626; }
+.advice.up { border-color: var(--green); } .advice.down { border-color: var(--yellow); } .advice.same { border-color: var(--blue); }
+.readiness { display: flex; flex-direction: column; gap: 6px; }
+.seg { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); background: var(--card); border-radius: 12px; padding: 4px; gap: 4px; }
+.seg button { min-height: 44px; border: 0; border-radius: 9px; background: none; font-weight: 600; }
+.seg button.on { background: var(--ink); color: var(--bg); }

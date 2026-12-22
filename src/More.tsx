@@ -9,6 +9,9 @@ import { bodyweightCsv, cardioCsv, proteinCsv, workoutsCsv } from './csv';
 const RULES: [string, string][] = [
   ['Progression', 'Keep the same weight until every set hits the top of the rep range, then add the smallest jump.'],
   ['RIR', 'Reps you had left in the tank. 1–2 RIR on big barbell lifts, 0–1 on isolation work. No true failure on solo squat or bench.'],
+  ['Set feedback', 'After each set, tap how many reps you had left. Easier than the target: the next set goes up. Harder (or short of the rep range): it goes down. On target: same weight.'],
+  ['Readiness', 'Pick how you feel before starting. "Beat up" starts every lift about 10% lighter; rate your sets and the app brings you back up.'],
+  ['Physique focus', 'Extra side-delt and lat volume (lateral raises 4×/week, straight-arm pulldowns) for a wider upper body; strength progression on the main lifts is unchanged.'],
   ['Supersets', 'Do A1, then A2, then rest 60–90 s.'],
   ['Warm-up', '2 min of jump rope, then sets at ~50% and ~75% of working weight on the first lift.'],
   ['Plyometrics', 'After the warm-up, before lifting, while fresh. Low volume in season. Every rep fast and full effort with full rest; stop a set when height or speed drops. Land soft; step down from the box.'],

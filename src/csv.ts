@@ -19,11 +19,11 @@ export async function workoutsCsv() {
     .map(s => {
       const sess = byId.get(s.sessionId)!, ex = exById(s.exerciseId);
       return [sess.date, who(sess.partnerId), PROGRAM.workouts[sess.workoutId]?.name ?? sess.workoutId, ex?.name ?? s.exerciseId, s.setIndex + 1,
-        ex && !hasWeight(ex) ? '' : s.weight, s.reps, ex?.perSide ? 'yes' : '', ex?.equip ?? '',
+        ex && !hasWeight(ex) ? '' : s.weight, s.reps, s.rir == null ? '' : s.rir >= 4 ? '4+' : s.rir, ex?.perSide ? 'yes' : '', ex?.equip ?? '',
         !ex || !hasWeight(ex) || ex.kind === 'plyo' ? '' : Math.round(e1rm(s.weight, s.reps) * 10) / 10,
         sess.gameDay ? 'yes' : '', sess.deload ? 'yes' : '', new Date(s.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })];
     });
-  return toCsv(['date', 'person', 'workout', 'exercise', 'set', 'weight_lb', 'reps', 'per_side', 'equipment', 'est_1rm_lb', 'game_day', 'deload', 'time'], rows);
+  return toCsv(['date', 'person', 'workout', 'exercise', 'set', 'weight_lb', 'reps', 'reps_left', 'per_side', 'equipment', 'est_1rm_lb', 'game_day', 'deload', 'time'], rows);
 }
 
 export async function cardioCsv() {

@@ -61,7 +61,7 @@ export default function History() {
             {[...h].reverse().map(p => (
               <li key={p.sessionId}>
                 <span>{fmtDate(p.date)}</span>
-                <span>{p.sets.map(s => hasWeight(ex) ? `${s.weight}×${s.reps}` : `${s.reps}`).join(', ')}</span>
+                <span>{p.sets.map(s => (hasWeight(ex) ? `${s.weight}×${s.reps}` : `${s.reps}`) + (s.rir != null ? ` @${s.rir >= 4 ? '4+' : s.rir}` : '')).join(', ')}</span>
                 {hasWeight(ex) && <small className="muted">e1RM {Math.round(bestE1rm(p))}</small>}
               </li>
             ))}

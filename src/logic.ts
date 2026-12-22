@@ -25,7 +25,7 @@ const SINGLE_DB = new Set(['ohtri', 'dbrow', 'calfA', 'calfB']);
 export const dbOptions = (ex: Exercise) => (SINGLE_DB.has(ex.id) ? DB_SINGLES : DB_PAIRS);
 
 const DEFAULT_WEIGHT: Record<string, number> = {
-  ohtri: 35, dbrow: 35, calfA: 35, calfB: 20, latraise: 15, latraiseB: 15, reardelt: 10,
+  ohtri: 35, dbrow: 35, calfA: 35, calfB: 20, latraise: 15, latraiseB: 15, latraiseC: 15, latraiseL: 15, reardelt: 10,
   dbpress: 30, hammer: 30, bss: 30, dbcurl: 30, skull: 20, crunch: 10,
 };
 export function defaultWeight(ex: Exercise) {
@@ -187,4 +187,54 @@ export function conditioningFor(day: WorkoutId | 'rest', o: CondOpts): { plyo: P
   }
   if (o.short && day !== 'rest') cardio = null;
   return { plyo, cardio };
+}
+
+// ---------- in-workout coaching (autoregulation) ----------
+/** "1-2" → [1, 2]; "2" → [2, 2]; non-numeric (plyo "fast") → null. */
+export function parseRir(r: string): [number, number] | null {
+  const m = r.match(/^(\d)(?:-(\d))?$/);
+  return m ? [Number(m[1]), Number(m[2] ?? m[1])] : null;
+}
+
+export interface Advice { dir: 'up' | 'down' | 'same'; weight: number; reps: number; text: string }
+
+/**
+ * Next-set suggestion from the set just done and how hard it felt (reps in reserve, 4 = "4+").
+ * Up: hit the top of the range with reps to spare, or 2+ reps easier than the target.
+ * Down: fell short of the range, or went closer to failure than the target.
+ */
+export function nextSetAdvice(ex: Exercise, rirTarget: string, weight: number, reps: number, rir: number): Advice | null {
+  const t = parseRir(rirTarget);
+  if (!t || ex.kind === 'plyo') return null;
+  const [lo, hi] = t;
+  const felt = rir >= 4 ? '4+ reps left' : rir === 0 ? 'nothing left' : `${rir} left`;
+  const target = lo === hi ? `${lo}` : `${lo}–${hi}`;
+  const up = (reps >= ex.max && rir >= lo) || rir >= hi + 2;
+  const down = reps < ex.min || rir < lo;
+  const w = hasWeight(ex) && ex.equip !== 'bodyweight'; // pure bodyweight: adjust reps/tempo, not load
+  if (up) {
+    const nw = w ? stepWeight(ex, weight, 1) : weight;
+    if (!w || nw === weight) {
+      const how = ex.equip === 'band' ? 'use a heavier band or step further from the anchor'
+        : ex.equip === 'dumbbell' ? 'heaviest dumbbell already: add reps or slow the lowering to 3 s'
+        : 'add reps or slow the lowering to 3 s';
+      return { dir: 'up', weight, reps: Math.min(ex.max, reps + 1), text: `Too easy (${felt}, target ${target}): ${how}.` };
+    }
+    return { dir: 'up', weight: nw, reps: Math.max(ex.min, Math.min(reps, ex.max) - 2), text: `Too easy (${felt}, target ${target}). Go up to ${nw} lb.` };
+  }
+  if (down) {
+    const nw = w ? stepWeight(ex, weight, -1) : weight;
+    const why = reps < ex.min ? `below ${ex.min} reps` : `${felt}, target ${target}`;
+    if (!w || nw === weight) return { dir: 'down', weight, reps: ex.min, text: `Too hard (${why}). Same weight, stop 1–2 reps earlier.` };
+    return { dir: 'down', weight: nw, reps: ex.min, text: `Too hard (${why}). Drop to ${nw} lb.` };
+  }
+  return { dir: 'same', weight, reps, text: `On target (${felt}). Same weight, aim for ${reps} again.` };
+}
+
+/** Starting weight on a "beat up" day: about 10% lighter, on owned equipment. */
+export function readinessWeight(ex: Exercise, w: number): number {
+  if (!hasWeight(ex) || ex.kind === 'plyo') return w;
+  if (ex.equip === 'dumbbell') return stepWeight(ex, w, -1);
+  const floor = ex.equip === 'barbell' ? 45 : 0;
+  return Math.max(floor, Math.floor((w * 0.9) / 5) * 5);
 }

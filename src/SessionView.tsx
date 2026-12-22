@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from './db';
 import { useHistories, useSettings } from './hooks';
-import { conditioningFor, fmtDate, fmtRest, groups, hasWeight, plan, prefill, progression, stepWeight, weightLabel, type PlannedExercise, type SessionPerf } from './logic';
+import { conditioningFor, nextSetAdvice, readinessWeight, fmtDate, fmtRest, groups, hasWeight, plan, prefill, progression, stepWeight, weightLabel, type PlannedExercise, type SessionPerf } from './logic';
 import { PROGRAM, type SetLog } from './types';
 import { timer, unlockAudio, useWakeLock } from './timer';
 import { Card, Stepper } from './ui';
@@ -40,7 +40,10 @@ export default function SessionView({ id, close }: { id: number; close: () => vo
     const key = `${p.key}:${ex.id}:${i}`;
     if (draft[key]) return draft[key];
     const h = hist(p, ex.id);
-    if (h.length) return prefill(ex, h, i);
+    if (h.length) {
+      const v = prefill(ex, h, i);
+      return session!.readiness === 'beat' && !p.partner ? { ...v, weight: readinessWeight(ex, v.weight) } : v;
+    }
     const prev = sets!.filter(s => s.sessionId === p.sessionId && s.exerciseId === ex.id && s.setIndex < i).sort((a, b) => b.setIndex - a.setIndex)[0];
     return prev ? { weight: prev.weight, reps: prev.reps } : prefill(ex, [], i);
   }
@@ -53,6 +56,12 @@ export default function SessionView({ id, close }: { id: number; close: () => vo
     const row: SetLog = { sessionId: p.sessionId, exerciseId: ex.id, setIndex: i, weight: hasWeight(ex) ? v.weight : 0, reps: v.reps, timestamp: Date.now() };
     await db.sets.add(row);
     if (ex.rest !== 'superset') timer.start(ex.rest, ex.name, p.who);
+  }
+  async function rate(p: Person, ex: PlannedExercise, s: SetLog, rir: number) {
+    await db.sets.update(s.id!, { rir });
+    const a = nextSetAdvice(ex, ex.rir, s.weight, s.reps, rir);
+    const next = s.setIndex + 1;
+    if (a && next < ex.sets && !logged(p, ex.id, next)) setVal(p, ex, next, { weight: a.weight, reps: a.reps });
   }
   async function unlog(p: Person, s: SetLog) {
     setDraft(d => ({ ...d, [`${p.key}:${s.exerciseId}:${s.setIndex}`]: { weight: s.weight, reps: s.reps } }));
@@ -85,6 +94,13 @@ export default function SessionView({ id, close }: { id: number; close: () => vo
                 return (
                   <div key={p.key}>
                     <p className={'status ' + st.kind}>{multi && <b>{p.name}: </b>}{st.text}</p>
+                    {(() => {
+                      const rated = sets!.filter(x => x.sessionId === p.sessionId && x.exerciseId === ex.id && x.rir != null).sort((a, b) => b.setIndex - a.setIndex)[0];
+                      const a = rated && nextSetAdvice(ex, ex.rir, rated.weight, rated.reps, rated.rir!);
+                      if (!a) return null;
+                      const more = rated.setIndex + 1 < ex.sets;
+                      return <p className={'advice ' + a.dir} role="status">{multi && <b>{p.name}: </b>}{more ? `Set ${rated.setIndex + 2}: ` : 'Last set: '}{a.text}{!more && a.dir === 'up' ? ' Counts toward adding weight next session.' : ''}</p>;
+                    })()}
                     {last && <p className="muted small">{multi ? p.name + ' last' : 'Last'} ({fmtDate(last.date)}): {last.sets.map(s => hasWeight(ex) ? `${s.weight}×${s.reps}` : s.reps).join(', ')}</p>}
                   </div>
                 );
@@ -98,9 +114,17 @@ export default function SessionView({ id, close }: { id: number; close: () => vo
                     {tag}
                     <button className={'set done' + cls} onClick={() => unlog(p, s)} aria-label={`${p.name} set ${i + 1} logged, tap to edit`}>
                       <span className="n">{i + 1}</span>
-                      <span>{hasWeight(ex) ? <><b>{s.weight}</b> {weightLabel(ex)} × </> : null}<b>{s.reps}</b> reps</span>
+                      <span>{hasWeight(ex) ? <><b>{s.weight}</b> {weightLabel(ex)} × </> : null}<b>{s.reps}</b> reps{s.rir != null && <small className="muted"> · {s.rir >= 4 ? '4+' : s.rir} left</small>}</span>
                       <span className="check">✓</span>
                     </button>
+                    {s.rir == null && ex.kind !== 'plyo' && (
+                      <div className="feel" role="group" aria-label={`How hard was ${p.name === 'You' ? 'your' : p.name + "'s"} set ${i + 1}? Reps left in the tank`}>
+                        <span>Reps left?</span>
+                        {[0, 1, 2, 3, 4].map(r => (
+                          <button key={r} onClick={() => rate(p, ex, s, r)} aria-label={r === 0 ? '0, nothing left' : r === 4 ? '4 or more' : String(r)}>{r === 0 ? '0' : r === 4 ? '4+' : r}</button>
+                        ))}
+                      </div>
+                    )}
                   </div>
                 );
                 const v = valueFor(p, ex, i);
@@ -144,6 +168,8 @@ export default function SessionView({ id, close }: { id: number; close: () => vo
         <div className="count"><b>{mine}</b>/{total}<small>your sets</small></div>
       </header>
 
+      {session.readiness === 'beat' && <p className="advice down">Beat-up day: your starting weights are about 10% lighter. Rate each set and the app will move you back up if it feels good.</p>}
+      {session.readiness === 'fresh' && <p className="advice up">Feeling fresh: rate each set honestly. If it's easy, the app will push the weight up.</p>}
       {notJoined.length > 0 && (
         <div className="plist">
           {notJoined.map(p => <button key={p.id} className="chip" onClick={() => addPartner(p.id)}>+ {p.name} joins</button>)}

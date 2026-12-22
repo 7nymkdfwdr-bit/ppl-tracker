@@ -159,3 +159,38 @@ describe('conditioning', () => {
     expect(conditioningFor('rest', o)).toMatchObject({ plyo: [], cardio: { optional: true } });
   });
 });
+
+import { nextSetAdvice, parseRir, readinessWeight } from './logic';
+describe('in-workout coaching', () => {
+  const bench = exById('bench')!, lat = exById('latraise')!, hlr = exById('hlr')!;
+  it('parses RIR targets', () => { expect(parseRir('1-2')).toEqual([1, 2]); expect(parseRir('2')).toEqual([2, 2]); expect(parseRir('fast')).toBeNull(); });
+  it('easy set → go up 5 lb', () => {
+    expect(nextSetAdvice(bench, '1-2', 135, 6, 4)).toMatchObject({ dir: 'up', weight: 140 });
+    expect(nextSetAdvice(bench, '1-2', 135, 8, 2)).toMatchObject({ dir: 'up', weight: 140, reps: 6 });
+  });
+  it('on target → same', () => { expect(nextSetAdvice(bench, '1-2', 135, 6, 2)).toMatchObject({ dir: 'same', weight: 135, reps: 6 }); });
+  it('to failure or short of range → go down', () => {
+    expect(nextSetAdvice(bench, '1-2', 135, 6, 0)).toMatchObject({ dir: 'down', weight: 130, reps: 5 });
+    expect(nextSetAdvice(bench, '1-2', 135, 4, 1)).toMatchObject({ dir: 'down', weight: 130 });
+  });
+  it('dumbbells move between owned pairs; max DB → add reps', () => {
+    expect(nextSetAdvice(lat, '0-1', 15, 20, 3)).toMatchObject({ dir: 'up', weight: 20 });
+    expect(nextSetAdvice(lat, '0-1', 30, 20, 3)!.text).toMatch(/heaviest dumbbell/);
+    expect(nextSetAdvice(lat, '0-1', 20, 10, 0)).toMatchObject({ dir: 'down', weight: 15 });
+  });
+  it('bodyweight-only: advice by reps, weight unchanged', () => {
+    expect(nextSetAdvice(hlr, '0-1', 0, 15, 4)).toMatchObject({ dir: 'up', weight: 0 });
+  });
+  it('plyo gets no advice', () => { expect(nextSetAdvice(exById('boxjump')!, 'fast', 20, 3, 2)).toBeNull(); });
+  it('beat-up day starts ~10% lighter', () => {
+    expect(readinessWeight(bench, 185)).toBe(165);
+    expect(readinessWeight(bench, 50)).toBe(45);
+    expect(readinessWeight(lat, 20)).toBe(15);
+  });
+  it('V-taper changes', () => {
+    expect(plan('pullA', { gameDay: false, deload: false, short: false }).map(e => e.id)).toContain('sapull');
+    expect(plan('pullB', { gameDay: false, deload: false, short: false }).map(e => e.id)).not.toContain('bandcurl');
+    expect(plannedWeek()['Side delts']).toBe(17);
+    expect(plannedWeek().Back).toBe(15);
+  });
+});

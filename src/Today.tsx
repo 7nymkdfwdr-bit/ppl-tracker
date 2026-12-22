@@ -7,7 +7,7 @@ import { ALL_EXERCISES, PROGRAM, WORKOUT_IDS, type WorkoutId } from './types';
 import { Card, Toggle } from './ui';
 import { workoutStreak } from './streaks';
 import CardioCard from './CardioCard';
-import { ACTIVITIES } from './types';
+import { ACTIVITIES, type Readiness } from './types';
 
 export default function Today({ openSession }: { openSession: (id: number) => void }) {
   const today = ymd();
@@ -16,6 +16,7 @@ export default function Today({ openSession }: { openSession: (id: number) => vo
   const [choice, setChoice] = useState<WorkoutId | 'rest'>(scheduled);
   const [short, setShort] = useState(false);
   const [withP, setWithP] = useState<string[]>([]);
+  const [readiness, setReadiness] = useState<Readiness>('normal');
   const [newName, setNewName] = useState('');
   const history = useHistory();
   const open = useLiveQuery(() => db.sessions.filter(s => !s.completedAt && !s.partnerId).toArray(), []);
@@ -35,7 +36,7 @@ export default function Today({ openSession }: { openSession: (id: number) => vo
 
   async function start(w: WorkoutId) {
     // fresh object per add: Dexie writes the new id back into the object it is given
-    const base = () => ({ date: today, workoutId: w, gameDay: isLegs(w) && gameDay, gameWindow: gameDay, deload: settings.deloadWeek, short });
+    const base = () => ({ date: today, workoutId: w, gameDay: isLegs(w) && gameDay, gameWindow: gameDay, deload: settings.deloadWeek, short, readiness });
     const id = await db.sessions.add(base());
     for (const pid of withP) if (settings.partners.some(p => p.id === pid)) await db.sessions.add({ ...base(), partnerId: pid, linkedTo: id });
     openSession(id);
@@ -67,6 +68,17 @@ export default function Today({ openSession }: { openSession: (id: number) => vo
         </Card>
       )}
 
+      {!resumable && choice !== 'rest' && (
+        <div className="readiness" role="radiogroup" aria-label="How do you feel today?">
+          <b>How do you feel today?</b>
+          <div className="seg">
+            {([['fresh', 'Fresh'], ['normal', 'Normal'], ['beat', 'Beat up']] as const).map(([k, l]) => (
+              <button key={k} role="radio" aria-checked={readiness === k} className={readiness === k ? 'on' : ''} onClick={() => setReadiness(k)}>{l}</button>
+            ))}
+          </div>
+          {readiness === 'beat' && <small className="muted">Starting weights will be about 10% lighter today.</small>}
+        </div>
+      )}
       {resumable ? (
         <button className="btn primary big" onClick={() => openSession(resumable.id!)}>
           Resume {PROGRAM.workouts[resumable.workoutId].name}

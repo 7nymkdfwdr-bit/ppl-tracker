@@ -37,6 +37,9 @@ export const MUSCLE_MAP: Record<string, { p: Muscle[]; s?: Muscle[] }> = {
   nordic: { p: ['Hamstrings'] },
   hipthrust: { p: ['Glutes'], s: ['Hamstrings'] },
   calfB: { p: ['Calves'] },
+  sapull: { p: ['Back'] },
+  latraiseC: { p: ['Side delts'] },
+  latraiseL: { p: ['Side delts'] },
 };
 
 export type Tally = Record<Muscle, number>;

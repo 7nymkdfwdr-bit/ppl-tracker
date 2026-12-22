@@ -25,14 +25,19 @@ export interface CardioPlan {
 }
 export const CONDITIONING = conditioning as unknown as Record<WorkoutId | 'rest', { plyo: Exercise[]; cardio: CardioPlan }>;
 export const ALL_PLYOS: Exercise[] = Object.values(CONDITIONING).flatMap(c => c.plyo);
-export const exById = (id: string) => ALL_EXERCISES.find(e => e.id === id) ?? ALL_PLYOS.find(e => e.id === id);
+/** Exercises removed from the program; kept so old logs still show names. */
+export const RETIRED: Exercise[] = [
+  { id: 'bandcurl', name: 'Band behind-body curl', sets: 2, min: 12, max: 20, rir: '0-1', rest: 60, equip: 'band', note: '' },
+];
+export const exById = (id: string) => ALL_EXERCISES.find(e => e.id === id) ?? ALL_PLYOS.find(e => e.id === id) ?? RETIRED.find(e => e.id === id);
 export interface CardioLog { id?: number; date: string; sessionId?: number; activity: Activity; minutes: number; distance?: number; planId?: string; timestamp: number }
 export const ACTIVITIES: Record<Activity, { name: string; unit?: 'mi' | 'yd' }> = {
   run: { name: 'Run', unit: 'mi' }, bike: { name: 'Bike', unit: 'mi' }, swim: { name: 'Swim', unit: 'yd' }, rope: { name: 'Jump rope' }, walk: { name: 'Walk', unit: 'mi' },
 };
 
-export interface Session { id?: number; date: string; workoutId: WorkoutId; gameDay: boolean; deload: boolean; short?: boolean; completedAt?: number; partnerId?: string; linkedTo?: number; gameWindow?: boolean }
-export interface SetLog { id?: number; sessionId: number; exerciseId: string; setIndex: number; weight: number; reps: number; timestamp: number }
+export interface Session { id?: number; date: string; workoutId: WorkoutId; gameDay: boolean; deload: boolean; short?: boolean; completedAt?: number; partnerId?: string; linkedTo?: number; gameWindow?: boolean; readiness?: Readiness }
+export type Readiness = 'fresh' | 'normal' | 'beat';
+export interface SetLog { id?: number; sessionId: number; exerciseId: string; setIndex: number; weight: number; reps: number; timestamp: number; rir?: number }
 export interface BodyweightEntry { date: string; lb: number }
 export interface ProteinEntry { id?: number; date: string; grams: number }
 export interface Settings { units: 'lb'; restSound: boolean; gameDayDates: string[]; deloadWeek: boolean; keepAwake: boolean; plates: Plate[]; barLb: number; partners: Partner[] }
