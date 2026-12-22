@@ -5,6 +5,24 @@ import { connect, setGemini, type GeminiCfg } from './gemini';
 import { Card } from './ui';
 
 /** Connect a free Google Gemini API key for meal photos. Key stays on this phone. */
+function UsdaKey() {
+  const saved = useLiveQuery(async () => ((await db.kv.get('usdaKey'))?.value as string | undefined) ?? '', []);
+  const [k, setK] = useState('');
+  return (
+    <details className="targets">
+      <summary>USDA food search key (optional){saved ? ' · saved' : ''}</summary>
+      <div className="mealform">
+        <p className="muted small">Weigh & log searches USDA with a shared demo key (about 30 searches an hour). For more, get a free key at <b>fdc.nal.usda.gov/api-key-signup</b> (just an email) and paste it here.</p>
+        <label className="field"><span>USDA API key</span><input type="password" autoComplete="off" aria-label="USDA API key" value={k} onChange={e => setK(e.target.value)} placeholder={saved ? 'Saved — paste to replace' : 'Paste key'} /></label>
+        <div className="quick two">
+          <button className="btn primary" disabled={!k.trim()} onClick={async () => { await db.kv.put({ key: 'usdaKey', value: k.trim() }); setK(''); }}>Save</button>
+          <button className="btn" disabled={!saved} onClick={() => db.kv.delete('usdaKey')}>Use demo key</button>
+        </div>
+      </div>
+    </details>
+  );
+}
+
 export default function GeminiSetup() {
   const cfg = useLiveQuery(async () => ((await db.kv.get('gemini'))?.value as GeminiCfg | undefined) ?? null, []);
   const [key, setKey] = useState('');
@@ -21,7 +39,8 @@ export default function GeminiSetup() {
 
   return (
     <Card>
-      <h2>Meal photos</h2>
+      <h2>Food APIs</h2>
+      <h3>Meal photos (Gemini)</h3>
       {cfg ? (
         <>
           <p className="status add" role="status">Connected · {cfg.model}</p>
@@ -45,6 +64,7 @@ export default function GeminiSetup() {
           <p className="muted small">Photos are sent to Google, which may use free-tier data to improve its products. Only the photo and your notes are sent.</p>
         </>
       )}
+      <UsdaKey />
     </Card>
   );
 }

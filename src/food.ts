@@ -2,7 +2,9 @@ import { db } from './db';
 
 export interface Macros { protein: number; carbs: number; fat: number; kcal: number }
 export interface SavedMeal extends Macros { id?: number; name: string; barcode?: string }
-export interface FoodEntry extends Macros { id?: number; date: string; name: string; qty: string; source: 'meal' | 'barcode' | 'photo'; timestamp: number }
+export interface FoodEntry extends Macros { id?: number; date: string; name: string; qty: string; source: 'meal' | 'barcode' | 'photo' | 'weighed'; timestamp: number }
+/** A food logged by weight: nutrition per 100 g (as weighed: raw or cooked is part of the name). */
+export interface WeighedFood { id?: number; name: string; per100: Macros; source: 'custom' | 'usda' | 'barcode'; ref?: string; lastGrams?: number; usedAt?: number }
 export interface Product { code: string; name: string; brand?: string; servingLabel?: string; servingG?: number; perServing: Macros | null; per100: Macros | null; manual?: boolean }
 
 export const ZERO: Macros = { protein: 0, carbs: 0, fat: 0, kcal: 0 };
@@ -73,3 +75,7 @@ export async function proteinByDate(): Promise<Map<string, number>> {
   for (const f of await db.food.toArray()) t.set(f.date, r1((t.get(f.date) ?? 0) + f.protein));
   return t;
 }
+
+/** Label gives nutrition per serving of N grams → per 100 g. */
+export const per100FromServing = (m: Macros, servingG: number): Macros => scale(m, 100 / servingG);
+export const forGrams = (per100: Macros, g: number): Macros => scale(per100, g / 100);

@@ -250,3 +250,8 @@ h3 { font-size: 16px; margin: 8px 0 0; }
 .adjust { background: #262626; border-left: 4px solid var(--yellow); border-radius: 8px; padding: 10px; display: flex; flex-direction: column; gap: 8px; }
 .adjust p { margin: 0; }
 .targets summary { min-height: 44px; display: flex; align-items: center; color: var(--muted); font-size: 14px; cursor: pointer; }
+.quick.quad { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.seg.two { grid-template-columns: repeat(2, minmax(0, 1fr)); background: #1d1d1d; }
+.search { min-height: 48px; border-radius: 12px; border: 1px solid var(--line); background: #1d1d1d; padding: 0 12px; font-size: 17px; width: 100%; color: var(--ink); }
+.food-pick { width: 100%; }
+.sheet h3 { margin: 4px 0 0; }

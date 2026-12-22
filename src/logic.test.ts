@@ -269,3 +269,22 @@ describe('macro targets', () => {
     expect(macroAdjustment(null, undefined, '2026-12-21')).toBeNull();
   });
 });
+import { parseUsdaFood } from './usda';
+import { per100FromServing, forGrams } from './food';
+describe('weighed foods', () => {
+  it('label per serving → per 100 g → any weight', () => {
+    const per = per100FromServing({ protein: 26, carbs: 0, fat: 3, kcal: 130 }, 112);
+    expect(per).toEqual({ protein: 23.2, carbs: 0, fat: 2.7, kcal: 116 });
+    expect(forGrams(per, 200)).toEqual({ protein: 46.4, carbs: 0, fat: 5.4, kcal: 232 });
+  });
+  it('parses USDA search food: SR Legacy kcal 208', () => {
+    const h = parseUsdaFood({ fdcId: 171477, description: 'CHICKEN, BROILERS OR FRYERS, BREAST, MEAT ONLY, COOKED, ROASTED', dataType: 'SR Legacy', foodNutrients: [
+      { nutrientNumber: '203', unitName: 'G', value: 31 }, { nutrientNumber: '204', unitName: 'G', value: 3.57 }, { nutrientNumber: '205', unitName: 'G', value: 0 }, { nutrientNumber: '208', unitName: 'KCAL', value: 165 }, { nutrientNumber: '268', unitName: 'kJ', value: 690 }] })!;
+    expect(h).toMatchObject({ fdcId: 171477, name: 'Chicken, broilers or fryers, breast, meat only, cooked, roasted', per100: { protein: 31, fat: 3.6, carbs: 0, kcal: 165 } });
+  });
+  it('Foundation food without 208 uses Atwater energy; no macros → null', () => {
+    const h = parseUsdaFood({ fdcId: 1, description: 'Rice, white, cooked', foodNutrients: [{ nutrientNumber: '203', value: 2.7 }, { nutrientNumber: '204', value: 0.3 }, { nutrientNumber: '205', value: 28 }, { nutrientNumber: '958', unitName: 'KCAL', value: 130 }] })!;
+    expect(h.per100.kcal).toBe(130);
+    expect(parseUsdaFood({ fdcId: 2, description: 'Water', foodNutrients: [] })).toBeNull();
+  });
+});

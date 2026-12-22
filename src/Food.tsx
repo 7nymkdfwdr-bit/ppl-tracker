@@ -6,6 +6,7 @@ import { Card, Stepper } from './ui';
 import Scanner from './Scanner';
 import PhotoMeal from './PhotoMeal';
 import MacroTargets from './MacroTargets';
+import WeighFood from './WeighFood';
 
 const P_MIN = 150, P_MAX = 180;
 const fmtQ = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
@@ -48,8 +49,10 @@ function MealForm({ initial, onDone }: { initial: Partial<SavedMeal>; onDone: ()
 
 /** Scanned product: choose servings or grams, then log or save as a meal. */
 function ProductSheet({ p, today, onDone, onRescan, onManual }: { p: Product; today: string; onDone: (msg: string) => void; onRescan: () => void; onManual: () => void }) {
-  const byServing = !!p.perServing;
-  const [q, setQ] = useState(byServing ? 1 : p.servingG ?? 100);
+  const [byServing, setByServing] = useState(!!p.perServing);
+  const [q, setQ] = useState(p.perServing ? 1 : p.servingG ?? 100);
+  const canToggle = !!p.perServing && !!p.per100;
+  const switchMode = (s: boolean) => { setByServing(s); setQ(s ? 1 : p.servingG ?? 100); };
   const m: Macros = byServing ? scale(p.perServing!, q) : scale(p.per100!, q / 100);
   const qty = byServing ? `${fmtQ(q)} serving${q === 1 ? '' : 's'}${p.servingLabel ? ` (${p.servingLabel})` : ''}` : `${q} g`;
   const title = [p.brand, p.name].filter(Boolean).join(' ');
@@ -57,12 +60,20 @@ function ProductSheet({ p, today, onDone, onRescan, onManual }: { p: Product; to
     <div className="sheet">
       <h2>{title}</h2>
       <p className="muted small">{byServing ? `Per serving${p.servingLabel ? ` (${p.servingLabel})` : ''}: ${macroLine(p.perServing!)}` : `Per 100 g: ${macroLine(p.per100!)}`}{p.manual ? ' · your entry' : ' · Open Food Facts'}</p>
+      {canToggle && (
+        <div className="seg two" role="radiogroup" aria-label="Log by">
+          <button role="radio" aria-checked={byServing} className={byServing ? 'on' : ''} onClick={() => switchMode(true)}>Servings</button>
+          <button role="radio" aria-checked={!byServing} className={!byServing ? 'on' : ''} onClick={() => switchMode(false)}>Grams (weighed)</button>
+        </div>
+      )}
       <Stepper label={byServing ? 'servings' : 'grams'} decimal value={q}
-        onChange={v => setQ(v)} onStep={d => setQ(x => Math.max(byServing ? 0.5 : 5, x + d * (byServing ? 0.5 : 10)))} />
+        onChange={v => setQ(v)} onStep={d => setQ(x => Math.max(byServing ? 0.5 : 5, x + d * (byServing ? 0.5 : 5)))} />
       <p className="big-macros"><b>{m.protein} g</b> protein · {m.carbs} g carbs · {m.fat} g fat · {m.kcal} kcal</p>
       <div className="quick two">
         <button className="btn primary" onClick={async () => { await db.food.add({ date: today, name: title, qty, source: 'barcode', ...m, timestamp: Date.now() }); onDone(`Logged ${title}.`); }}>Log it</button>
-        <button className="btn" onClick={async () => { await db.meals.add({ name: title, barcode: p.code, ...(byServing ? p.perServing! : m) }); onDone(`Saved "${title}" to your meals.`); }}>Save as meal</button>
+        {byServing || !p.per100
+          ? <button className="btn" onClick={async () => { await db.meals.add({ name: title, barcode: p.code, ...(byServing ? p.perServing! : m) }); onDone(`Saved "${title}" to your meals.`); }}>Save as meal</button>
+          : <button className="btn" onClick={async () => { const ex = await db.foods.where('ref').equals('bc:' + p.code).first(); if (!ex) await db.foods.add({ name: title, per100: p.per100!, source: 'barcode', ref: 'bc:' + p.code, lastGrams: q, usedAt: Date.now() }); onDone(`Saved "${title}" to Weigh & log.`); }}>Save for weighing</button>}
       </div>
       <div className="quick two">
         <button className="btn ghost" onClick={onRescan}>Scan another</button>
@@ -77,7 +88,7 @@ export default function Food({ today }: { today: string }) {
   const foods = useLiveQuery(() => db.food.where('date').equals(today).toArray(), [today]) ?? [];
   const meals = useLiveQuery(() => db.meals.orderBy('name').toArray(), []) ?? [];
   const [grams, setGrams] = useState('');
-  const [mode, setMode] = useState<null | 'scan' | 'form' | 'photo'>(null);
+  const [mode, setMode] = useState<null | 'scan' | 'form' | 'photo' | 'weigh'>(null);
   const [formInit, setFormInit] = useState<Partial<SavedMeal>>({});
   const [product, setProduct] = useState<Product | null>(null);
   const [open, setOpen] = useState<number | null>(null);
@@ -116,13 +127,15 @@ export default function Food({ today }: { today: string }) {
       <p className="muted small">{tot.protein < P_MIN ? `${fmtQ(P_MIN - tot.protein)} g protein to go` : tot.protein <= P_MAX ? 'Protein target hit.' : 'Above target — fine.'}</p>
       <MacroTargets tot={tot} today={today} />
 
-      <div className="quick">
-        <button className="btn primary" onClick={() => { setMsg(''); setProduct(null); setMode('scan'); }}>Scan</button>
+      <div className="quick quad">
+        <button className="btn primary" onClick={() => { setMsg(''); setProduct(null); setMode('weigh'); }}>Weigh & log</button>
+        <button className="btn" onClick={() => { setMsg(''); setProduct(null); setMode('scan'); }}>Scan</button>
         <button className="btn" onClick={() => { setMsg(''); setProduct(null); setMode('photo'); }}>Meal photo</button>
         <button className="btn" onClick={() => { setMsg(''); setProduct(null); setFormInit({}); setMode('form'); }}>New meal</button>
       </div>
       {busy && <p className="muted small" role="status">Looking up…</p>}
       {msg && <p className="status hold" role="status">{msg}</p>}
+      {mode === 'weigh' && <WeighFood today={today} onDone={m => { setMode(null); setMsg(m); }} />}
       {mode === 'photo' && <PhotoMeal today={today} onDone={m => { setMode(null); setMsg(m); }}
         onNeedKey={() => { setMode(null); setMsg('Meal photos need a free Google Gemini key. Set it up in More → Meal photos (takes 2 minutes).'); }} />}
       {mode === 'scan' && <Scanner onCode={onCode} onClose={() => setMode(null)} />}
