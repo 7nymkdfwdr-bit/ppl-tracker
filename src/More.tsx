@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { exportAll, importAll, wipeAll } from './db';
-import { exportPartner, importPartner, isShareFile } from './share';
+import { exportSync, importSync, isSyncFile, syncCounts } from './share';
 import { useSettings } from './hooks';
 import { fmtDate, ymd } from './logic';
 import { Card, Toggle } from './ui';
@@ -52,11 +52,14 @@ export default function More() {
   async function doImport(f: File) {
     try {
       const data = JSON.parse(await f.text());
-      if (isShareFile(data)) {
-        const n = data.sessions.length;
-        if (!confirm(`Add ${n} workout${n === 1 ? '' : 's'} your partner logged for you? Your other data is not touched; workouts you already have are skipped.`)) return;
-        const r = await importPartner(data);
-        setMsg(`Added ${r.added} workout${r.added === 1 ? '' : 's'} (${r.sets} sets)${r.skipped ? `; ${r.skipped} already here` : ''}. Your progression now uses them.`);
+      if (isSyncFile(data)) {
+        const c = syncCounts(data);
+        const parts = [c.forYou && `${c.forYou} workout${c.forYou === 1 ? '' : 's'} logged for you`, c.mine && `${c.from || 'your partner'}'s own ${c.mine} workout${c.mine === 1 ? '' : 's'}`].filter(Boolean);
+        if (!confirm(`Sync from ${c.from || 'partner'}: ${parts.join(' and ') || 'nothing new'}? Your other data is not touched; workouts already here are skipped.`)) return;
+        const r = await importSync(data);
+        const msg = [`Your history: +${r.you.added} workout${r.you.added === 1 ? '' : 's'}`];
+        if (r.partner) msg.push(`${r.partner}'s history: +${r.them.added}`);
+        setMsg(msg.join(' · ') + '. Suggestions now use them.');
         return;
       }
       if (!confirm('Replace ALL current data with this backup?')) return;
@@ -88,7 +91,11 @@ export default function More() {
       <Card>
         <h2>Training partners</h2>
         <p className="muted small">Pick a partner on the Today screen before starting. Each partner gets their own weights, history, progression and set feedback. Your calendar, streaks and stats count only your sets.</p>
-        <p className="muted small"><b>Partner's own app:</b> they open this same link in Safari and Add to Home Screen; they get every feature with their own data and targets. Tap <b>Send</b> to share their logged workouts (AirDrop or Messages); they save the file, then <b>More → Import</b>. Sending again only adds new workouts.</p>
+        <p className="muted small"><b>Partner's own app:</b> they open this same link in Safari and Add to Home Screen; they get every feature with their own data and targets.</p>
+        <p className="muted small"><b>Two-way sync:</b> tap <b>Sync</b> and AirDrop or text the file; they save it, then <b>More → Import</b>. It carries the sets you logged for them plus your own workouts, so each phone knows both of your histories and suggests the right weights. They do the same back from their phone. Syncing again only adds what's new.</p>
+        <label className="field"><span>Your name (shown on partners' phones)</span>
+          <input defaultValue={settings.myName ?? ''} maxLength={30} aria-label="Your name" placeholder="First name" onBlur={e => { const n = e.target.value.trim(); if (n !== (settings.myName ?? '')) update({ myName: n || undefined }); }} />
+        </label>
         {settings.partners.length ? (
           <ul className="hist">
             {settings.partners.map(p => (
@@ -96,10 +103,16 @@ export default function More() {
                 <input className="pname" defaultValue={p.name} aria-label={`Rename ${p.name}`} maxLength={30}
                   onBlur={e => { const n = e.target.value.trim(); if (n && n !== p.name) update({ partners: settings.partners.map(x => x.id === p.id ? { ...x, name: n } : x) }); }} />
                 <button className="btn send" onClick={async () => {
-                  const f = await exportPartner(p.id, p.name);
-                  if (!f.sessions.length) { setMsg(`No workouts logged for ${p.name} yet.`); return; }
-                  await saveFile(`ppl-${p.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-workouts-${today}.json`, JSON.stringify(f), 'application/json', `${p.name}'s ${f.sessions.length} workouts`);
-                }}>Send</button>
+                  let name = settings.myName;
+                  if (!name) {
+                    name = prompt('Your first name (shown on your partner\'s phone):')?.trim() || '';
+                    if (!name) return;
+                    await update({ myName: name });
+                  }
+                  const f = await exportSync(p);
+                  if (!f.forYou.length && !f.mine.length) { setMsg('No workouts to sync yet.'); return; }
+                  await saveFile(`ppl-sync-${name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-to-${p.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${today}.json`, JSON.stringify(f), 'application/json', `Sync file for ${p.name}`);
+                }}>Sync</button>
                 <button className="x" aria-label={`Remove ${p.name}`} onClick={() => {
                   if (confirm(`Remove ${p.name}? Their logged sets stay in your backup but won't show in the app.`)) update({ partners: settings.partners.filter(x => x.id !== p.id) });
                 }}>✕</button>
