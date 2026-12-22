@@ -53,7 +53,7 @@ export default function MacroTargets({ tot, today }: { tot: Macros; today: strin
       {!t && <p className="muted small">Log your bodyweight on this tab to get carb and fat targets.</p>}
       {adj && t && (
         <div className="adjust">
-          <p className="small"><b>{adj.why}.</b> Suggest {adj.kcal > 0 ? '+' : ''}{adj.kcal} kcal/day ({adj.kcal > 0 ? '+' : ''}{Math.round(adj.kcal / 4)} g carbs).</p>
+          <p className="small"><b>{adj.why}.</b> Suggest {adj.kcal > 0 ? '+' : ''}{adj.kcal} kcal/day (mostly carbs).</p>
           <div className="quick two">
             <button className="btn primary" onClick={() => update({ macros: { ...m, adjust: m.adjust + adj.kcal, lastAdjust: today } })}>Apply</button>
             <button className="btn" onClick={() => update({ macros: { ...m, lastAdjust: today } })}>Not this week</button>
@@ -67,7 +67,7 @@ export default function MacroTargets({ tot, today }: { tot: Macros; today: strin
             {m.mode === 'auto' ? (
               <p className="muted small">
                 Auto from your 7-day bodyweight{trend?.avg ? ` (${trend.avg.toFixed(1)} lb)` : ''}: about 17 kcal per lb for 6 lifting days plus practice, aiming for +0.25–0.5 lb/week.
-                Protein 165 g, fat 0.4 g per lb, carbs fill the rest. {m.adjust ? `Weekly adjustments so far: ${m.adjust > 0 ? '+' : ''}${m.adjust} kcal.` : ''} Targets follow your weight as it changes.
+                Protein 165 g, fat 25% of calories, carbs fill the rest. {m.adjust ? `Weekly adjustments so far: ${m.adjust > 0 ? '+' : ''}${m.adjust} kcal.` : ''} Targets follow your weight as it changes.
               </p>
             ) : <p className="muted small">Custom targets. Protein stays at the program's 150–180 g.</p>}
             <div className="grid4">

@@ -244,14 +244,16 @@ export const PROTEIN_TARGET = 165; // midpoint of the program's 150–180 g
 const r5 = (n: number) => Math.round(n / 5) * 5;
 export interface Targets { kcal: number; protein: number; carbs: number; fat: number; auto: boolean }
 /**
- * Auto: ~17 kcal/lb (6 lifting days + in-season practice, lean gain) + weekly adjustments,
- * fat 0.4 g/lb, protein 165 g, carbs fill the rest. Returns null in auto mode without bodyweight.
+ * Auto: ~17 kcal/lb (maintenance for 6 lifting days + in-season practice plus a small surplus,
+ * cf. Iraki 2019: +10–20%) + weekly trend adjustments (MacroFactor-style). Protein 165 g
+ * (≈2 g/kg; Morton 2018 plateau ≈1.6), fat 25% of kcal (AND/ACSM 20–35%; Iraki 0.5–1.5 g/kg),
+ * carbs fill the rest (≈5 g/kg; AND/ACSM 5–7 g/kg for ~1 h/day). Null in auto mode without bodyweight.
  */
 export function macroTargets(m: MacroSettings, bwAvg: number | null): Targets | null {
   if (m.mode === 'manual') return { kcal: m.kcal, protein: PROTEIN_TARGET, carbs: m.carbs, fat: m.fat, auto: false };
   if (!bwAvg) return null;
   const kcal = Math.round((bwAvg * 17) / 50) * 50 + m.adjust;
-  const fat = r5(bwAvg * 0.4);
+  const fat = r5((kcal * 0.25) / 9);
   const carbs = Math.max(r5(bwAvg * 1.5), r5((kcal - PROTEIN_TARGET * 4 - fat * 9) / 4));
   return { kcal: PROTEIN_TARGET * 4 + carbs * 4 + fat * 9, protein: PROTEIN_TARGET, carbs, fat, auto: true };
 }

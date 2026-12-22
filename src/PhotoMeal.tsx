@@ -73,7 +73,7 @@ export default function PhotoMeal({ today, onDone, onNeedKey }: { today: string;
   return (
     <div className="sheet">
       <h2>Check the estimate</h2>
-      <p className="muted small">Portions from photos are often off by 20–30%. Fix the grams if you know them; macros update to match.</p>
+      <p className="muted small">Photo estimates are often off by a third or more, and usually too low on big portions. Fix the grams if you know them; macros update to match.</p>
       {notes && <p className="small">Gemini: {notes}</p>}
       <ul className="photo-items">
         {rows.map(r => (

@@ -246,12 +246,14 @@ describe('macro targets', () => {
   const auto = { mode: 'auto' as const, adjust: 0, kcal: 0, carbs: 0, fat: 0 };
   it('auto from bodyweight: 180 lb', () => {
     const t = macroTargets(auto, 180)!;
-    expect(t).toMatchObject({ protein: 165, fat: 70, carbs: 440, auto: true });
-    expect(t.kcal).toBe(165 * 4 + 440 * 4 + 70 * 9); // 3050
+    expect(t).toMatchObject({ protein: 165, fat: 85, carbs: 405, auto: true });
+    expect(t.kcal).toBe(165 * 4 + 405 * 4 + 85 * 9); // 3045
+    expect(t.fat * 9 / t.kcal).toBeGreaterThan(0.2); expect(t.carbs / (180 / 2.2046)).toBeGreaterThan(4.9);
   });
-  it('adjust moves carbs only', () => {
+  it('adjust splits ~75/25 carbs/fat, fat stays 25%', () => {
     const t = macroTargets({ ...auto, adjust: 150 }, 180)!;
-    expect(t).toMatchObject({ fat: 70, carbs: 480 });
+    expect(t).toMatchObject({ fat: 90, carbs: 435 });
+    expect(t.fat * 9 / t.kcal).toBeGreaterThan(0.24);
   });
   it('no bodyweight → null; manual → user numbers', () => {
     expect(macroTargets(auto, null)).toBeNull();

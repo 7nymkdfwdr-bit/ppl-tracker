@@ -23,8 +23,8 @@ const RULES: [string, string][] = [
   ['Deload', 'If lifts stall 2 weeks in a row, do one week at half the sets and 3 RIR.'],
   ['Safety', 'Set safety arms for bench and squat when training alone.'],
   ['Protein', '150–180 g per day.'],
-  ['Meal photos', 'Gemini estimates each food and its grams; always check the grams before logging. Add oil or butter if it was cooked in fat. Photos run about 20–30% off on portions, so use saved meals for foods you eat often.'],
-  ['Carbs & fat', 'Auto targets: about 17 kcal per lb of 7-day bodyweight, protein 165 g, fat 0.4 g/lb, carbs fill the rest. Within ±10% counts as on target. When the weekly weight trend leaves +0.25–0.5 lb/week, the app suggests a calorie change (at most once a week), applied to carbs.'],
+  ['Meal photos', 'Gemini estimates each food and its grams; always check the grams before logging. Add oil or butter if it was cooked in fat. Studies find photo estimates are often off by a third or more, and usually too low on big portions. Use saved meals and scanning for foods you eat often.'],
+  ['Carbs & fat', 'Auto targets: about 17 kcal per lb of 7-day bodyweight, protein 165 g, fat 25% of calories, carbs fill the rest. Within ±10% counts as on target. When the weekly weight trend leaves +0.25–0.5 lb/week, the app suggests a calorie change (at most once a week).'],
   ['Food logging', 'Save meals you eat often once, then log with one tap. Scan packaged foods for exact label numbers (Open Food Facts, free). Protein from logged food and quick-adds counts toward 150–180 g and the protein streak.'],
   ['Calories', 'Maintenance to a slight surplus, aiming for +0.25–0.5 lb per week.'],
 ];
