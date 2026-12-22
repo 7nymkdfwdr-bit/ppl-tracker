@@ -255,3 +255,4 @@ h3 { font-size: 16px; margin: 8px 0 0; }
 .search { min-height: 48px; border-radius: 12px; border: 1px solid var(--line); background: #1d1d1d; padding: 0 12px; font-size: 17px; width: 100%; color: var(--ink); }
 .food-pick { width: 100%; }
 .sheet h3 { margin: 4px 0 0; }
+.send { flex: none; min-height: 44px; padding: 0 14px; }

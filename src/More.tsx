@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import { exportAll, importAll, wipeAll } from './db';
+import { exportPartner, importPartner, isShareFile } from './share';
 import { useSettings } from './hooks';
 import { fmtDate, ymd } from './logic';
 import { Card, Toggle } from './ui';
@@ -51,6 +52,13 @@ export default function More() {
   async function doImport(f: File) {
     try {
       const data = JSON.parse(await f.text());
+      if (isShareFile(data)) {
+        const n = data.sessions.length;
+        if (!confirm(`Add ${n} workout${n === 1 ? '' : 's'} your partner logged for you? Your other data is not touched; workouts you already have are skipped.`)) return;
+        const r = await importPartner(data);
+        setMsg(`Added ${r.added} workout${r.added === 1 ? '' : 's'} (${r.sets} sets)${r.skipped ? `; ${r.skipped} already here` : ''}. Your progression now uses them.`);
+        return;
+      }
       if (!confirm('Replace ALL current data with this backup?')) return;
       await importAll(data);
       setMsg('Backup restored.');
@@ -79,13 +87,19 @@ export default function More() {
 
       <Card>
         <h2>Training partners</h2>
-        <p className="muted small">Pick a partner on the Today screen before starting. Each partner gets their own weights, history and progression. Your calendar, streaks and stats count only your sets.</p>
+        <p className="muted small">Pick a partner on the Today screen before starting. Each partner gets their own weights, history, progression and set feedback. Your calendar, streaks and stats count only your sets.</p>
+        <p className="muted small"><b>Partner's own app:</b> they open this same link in Safari and Add to Home Screen; they get every feature with their own data and targets. Tap <b>Send</b> to share their logged workouts (AirDrop or Messages); they save the file, then <b>More → Import</b>. Sending again only adds new workouts.</p>
         {settings.partners.length ? (
           <ul className="hist">
             {settings.partners.map(p => (
               <li key={p.id}>
                 <input className="pname" defaultValue={p.name} aria-label={`Rename ${p.name}`} maxLength={30}
                   onBlur={e => { const n = e.target.value.trim(); if (n && n !== p.name) update({ partners: settings.partners.map(x => x.id === p.id ? { ...x, name: n } : x) }); }} />
+                <button className="btn send" onClick={async () => {
+                  const f = await exportPartner(p.id, p.name);
+                  if (!f.sessions.length) { setMsg(`No workouts logged for ${p.name} yet.`); return; }
+                  await saveFile(`ppl-${p.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-workouts-${today}.json`, JSON.stringify(f), 'application/json', `${p.name}'s ${f.sessions.length} workouts`);
+                }}>Send</button>
                 <button className="x" aria-label={`Remove ${p.name}`} onClick={() => {
                   if (confirm(`Remove ${p.name}? Their logged sets stay in your backup but won't show in the app.`)) update({ partners: settings.partners.filter(x => x.id !== p.id) });
                 }}>✕</button>

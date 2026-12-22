@@ -35,7 +35,7 @@ export const ACTIVITIES: Record<Activity, { name: string; unit?: 'mi' | 'yd' }> 
   run: { name: 'Run', unit: 'mi' }, bike: { name: 'Bike', unit: 'mi' }, swim: { name: 'Swim', unit: 'yd' }, rope: { name: 'Jump rope' }, walk: { name: 'Walk', unit: 'mi' },
 };
 
-export interface Session { id?: number; date: string; workoutId: WorkoutId; gameDay: boolean; deload: boolean; short?: boolean; completedAt?: number; partnerId?: string; linkedTo?: number; gameWindow?: boolean; readiness?: Readiness }
+export interface Session { id?: number; date: string; workoutId: WorkoutId; gameDay: boolean; deload: boolean; short?: boolean; completedAt?: number; partnerId?: string; linkedTo?: number; gameWindow?: boolean; readiness?: Readiness; shareKey?: string }
 export type Readiness = 'fresh' | 'normal' | 'beat';
 export interface SetLog { id?: number; sessionId: number; exerciseId: string; setIndex: number; weight: number; reps: number; timestamp: number; rir?: number }
 export interface BodyweightEntry { date: string; lb: number }
