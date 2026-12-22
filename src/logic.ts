@@ -1,4 +1,4 @@
-import { CONDITIONING, PROGRAM, type CardioPlan, type Day, type Exercise, type SetLog, type WorkoutId, type BodyweightEntry } from './types';
+import { CONDITIONING, PROGRAM, type CardioPlan, type Day, type Exercise, type SetLog, type WorkoutId, type BodyweightEntry, type MacroSettings } from './types';
 
 // ---------- dates (local time, never UTC) ----------
 export const ymd = (d = new Date()) =>
@@ -237,4 +237,31 @@ export function readinessWeight(ex: Exercise, w: number): number {
   if (ex.equip === 'dumbbell') return stepWeight(ex, w, -1);
   const floor = ex.equip === 'barbell' ? 45 : 0;
   return Math.max(floor, Math.floor((w * 0.9) / 5) * 5);
+}
+
+// ---------- daily macro targets (lean gain) ----------
+export const PROTEIN_TARGET = 165; // midpoint of the program's 150–180 g
+const r5 = (n: number) => Math.round(n / 5) * 5;
+export interface Targets { kcal: number; protein: number; carbs: number; fat: number; auto: boolean }
+/**
+ * Auto: ~17 kcal/lb (6 lifting days + in-season practice, lean gain) + weekly adjustments,
+ * fat 0.4 g/lb, protein 165 g, carbs fill the rest. Returns null in auto mode without bodyweight.
+ */
+export function macroTargets(m: MacroSettings, bwAvg: number | null): Targets | null {
+  if (m.mode === 'manual') return { kcal: m.kcal, protein: PROTEIN_TARGET, carbs: m.carbs, fat: m.fat, auto: false };
+  if (!bwAvg) return null;
+  const kcal = Math.round((bwAvg * 17) / 50) * 50 + m.adjust;
+  const fat = r5(bwAvg * 0.4);
+  const carbs = Math.max(r5(bwAvg * 1.5), r5((kcal - PROTEIN_TARGET * 4 - fat * 9) / 4));
+  return { kcal: PROTEIN_TARGET * 4 + carbs * 4 + fat * 9, protein: PROTEIN_TARGET, carbs, fat, auto: true };
+}
+
+/** Calorie change suggested by the bodyweight trend; at most once a week. */
+export function macroAdjustment(change: number | null, lastAdjust: string | undefined, today: string): { kcal: number; why: string } | null {
+  if (change === null) return null;
+  if (lastAdjust && lastAdjust > addDays(today, -7)) return null;
+  if (change > 0.5) return { kcal: -150, why: `Gaining ${change.toFixed(2)} lb/wk (target +0.25 to +0.5)` };
+  if (change < 0) return { kcal: 250, why: `Losing ${Math.abs(change).toFixed(2)} lb/wk (target +0.25 to +0.5)` };
+  if (change < 0.25) return { kcal: 150, why: `Gaining ${change.toFixed(2)} lb/wk (target +0.25 to +0.5)` };
+  return null;
 }

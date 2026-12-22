@@ -241,3 +241,29 @@ describe('gemini', () => {
     expect(() => parsePhotoReply({ candidates: [{ content: { parts: [{ text: 'nope' }] } }] })).toThrow(/Couldn't read/);
   });
 });
+import { macroTargets, macroAdjustment } from './logic';
+describe('macro targets', () => {
+  const auto = { mode: 'auto' as const, adjust: 0, kcal: 0, carbs: 0, fat: 0 };
+  it('auto from bodyweight: 180 lb', () => {
+    const t = macroTargets(auto, 180)!;
+    expect(t).toMatchObject({ protein: 165, fat: 70, carbs: 440, auto: true });
+    expect(t.kcal).toBe(165 * 4 + 440 * 4 + 70 * 9); // 3050
+  });
+  it('adjust moves carbs only', () => {
+    const t = macroTargets({ ...auto, adjust: 150 }, 180)!;
+    expect(t).toMatchObject({ fat: 70, carbs: 480 });
+  });
+  it('no bodyweight → null; manual → user numbers', () => {
+    expect(macroTargets(auto, null)).toBeNull();
+    expect(macroTargets({ mode: 'manual', adjust: 0, kcal: 2800, carbs: 350, fat: 80 }, null)).toMatchObject({ kcal: 2800, carbs: 350, fat: 80, protein: 165, auto: false });
+  });
+  it('weekly adjustment from trend, max once a week', () => {
+    expect(macroAdjustment(0.1, undefined, '2026-12-21')!.kcal).toBe(150);
+    expect(macroAdjustment(-0.3, undefined, '2026-12-21')!.kcal).toBe(250);
+    expect(macroAdjustment(0.8, undefined, '2026-12-21')!.kcal).toBe(-150);
+    expect(macroAdjustment(0.35, undefined, '2026-12-21')).toBeNull();
+    expect(macroAdjustment(0.1, '2026-12-18', '2026-12-21')).toBeNull();
+    expect(macroAdjustment(0.1, '2026-12-14', '2026-12-21')!.kcal).toBe(150);
+    expect(macroAdjustment(null, undefined, '2026-12-21')).toBeNull();
+  });
+});

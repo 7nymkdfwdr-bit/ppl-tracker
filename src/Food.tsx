@@ -5,6 +5,7 @@ import { kcalFrom, lookup, macroLine, normBarcode, scale, sum, type Macros, type
 import { Card, Stepper } from './ui';
 import Scanner from './Scanner';
 import PhotoMeal from './PhotoMeal';
+import MacroTargets from './MacroTargets';
 
 const P_MIN = 150, P_MAX = 180;
 const fmtQ = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
@@ -113,11 +114,7 @@ export default function Food({ today }: { today: string }) {
         <span style={{ left: (P_MIN / 200) * 100 + '%', width: ((P_MAX - P_MIN) / 200) * 100 + '%' }} />
       </div>
       <p className="muted small">{tot.protein < P_MIN ? `${fmtQ(P_MIN - tot.protein)} g protein to go` : tot.protein <= P_MAX ? 'Protein target hit.' : 'Above target — fine.'}</p>
-      <div className="stats">
-        <div><small>Carbs</small><b>{Math.round(tot.carbs)} g</b></div>
-        <div><small>Fat</small><b>{Math.round(tot.fat)} g</b></div>
-        <div><small>Calories</small><b>{tot.kcal}</b></div>
-      </div>
+      <MacroTargets tot={tot} today={today} />
 
       <div className="quick">
         <button className="btn primary" onClick={() => { setMsg(''); setProduct(null); setMode('scan'); }}>Scan</button>

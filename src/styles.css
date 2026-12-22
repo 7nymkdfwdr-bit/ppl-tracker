@@ -242,3 +242,11 @@ h3 { font-size: 16px; margin: 8px 0 0; }
 .steps { margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 6px; font-size: 15px; }
 .pi-body .stepper input { min-height: 44px; }
 .sheet h2, .sheet p, .mealform p { margin: 0; }
+.tstat b { font-size: 20px; }
+.tstat .of { display: block; color: var(--muted); font-size: 13px; }
+.tstat .mini { display: block; height: 5px; border-radius: 3px; background: #333; margin-top: 6px; overflow: hidden; }
+.tstat .mini em { display: block; height: 100%; background: var(--blue); }
+.tstat.ok .mini em { background: var(--green); } .tstat.over .mini em { background: var(--yellow); }
+.adjust { background: #262626; border-left: 4px solid var(--yellow); border-radius: 8px; padding: 10px; display: flex; flex-direction: column; gap: 8px; }
+.adjust p { margin: 0; }
+.targets summary { min-height: 44px; display: flex; align-items: center; color: var(--muted); font-size: 14px; cursor: pointer; }
