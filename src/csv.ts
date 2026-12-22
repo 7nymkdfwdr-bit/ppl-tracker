@@ -1,3 +1,4 @@
+import { proteinByDate, sum, type Macros } from './food';
 import { db, getSettings } from './db';
 import { e1rm, hasWeight } from './logic';
 import { ACTIVITIES, PROGRAM, exById } from './types';
@@ -37,7 +38,17 @@ export async function bodyweightCsv() {
 }
 
 export async function proteinCsv() {
-  const totals = new Map<string, number>();
-  for (const p of await db.protein.toArray()) totals.set(p.date, (totals.get(p.date) ?? 0) + p.grams);
-  return toCsv(['date', 'protein_g'], [...totals].sort((a, b) => a[0].localeCompare(b[0])));
+  const totals = await proteinByDate();
+  const rest = new Map<string, Macros[]>();
+  for (const f of await db.food.toArray()) rest.set(f.date, [...(rest.get(f.date) ?? []), f]);
+  return toCsv(['date', 'protein_g', 'carbs_g', 'fat_g', 'kcal_logged'], [...totals].sort((a, b) => a[0].localeCompare(b[0])).map(([d, p]) => {
+    const m = sum(rest.get(d) ?? []);
+    return [d, p, m.carbs || '', m.fat || '', m.kcal || ''];
+  }));
+}
+
+export async function foodCsv() {
+  const rows = (await db.food.toArray()).sort((a, b) => a.timestamp - b.timestamp);
+  return toCsv(['date', 'food', 'amount', 'protein_g', 'carbs_g', 'fat_g', 'kcal', 'source'],
+    rows.map(f => [f.date, f.name, f.qty, f.protein, f.carbs, f.fat, f.kcal, f.source]));
 }

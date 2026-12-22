@@ -3,19 +3,15 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from './db';
 import { fmtDate, rollingAvg, weeklyTrend, ymd } from './logic';
 import { Card, LineChart } from './ui';
-
-const P_MIN = 150, P_MAX = 180;
+import Food from './Food';
 
 export default function Body() {
   const today = ymd();
   const bw = useLiveQuery(() => db.bodyweight.orderBy('date').toArray(), []) ?? [];
-  const protein = useLiveQuery(() => db.protein.where('date').equals(today).toArray(), [today]) ?? [];
   const [lb, setLb] = useState('');
-  const [grams, setGrams] = useState('');
 
   const todays = bw.find(e => e.date === today);
   const trend = weeklyTrend(bw, today);
-  const total = protein.reduce((a, p) => a + p.grams, 0);
   const recent = bw.slice(-28);
 
   async function saveBw() {
@@ -24,7 +20,6 @@ export default function Body() {
     await db.bodyweight.put({ date: today, lb: n });
     setLb('');
   }
-  const addP = (g: number) => g > 0 && db.protein.add({ date: today, grams: g });
 
   return (
     <div className="page">
@@ -62,27 +57,7 @@ export default function Body() {
         )}
       </Card>
 
-      <Card>
-        <h2>Protein</h2>
-        <div className="big-num"><b>{total}</b> g <small>/ {P_MIN}–{P_MAX} g</small></div>
-        <div className="bar" aria-hidden>
-          <i style={{ width: Math.min(100, (total / 200) * 100) + '%' }} className={total >= P_MIN ? 'ok' : ''} />
-          <span style={{ left: (P_MIN / 200) * 100 + '%', width: ((P_MAX - P_MIN) / 200) * 100 + '%' }} />
-        </div>
-        <p className="muted small">{total < P_MIN ? `${P_MIN - total} g to go` : total <= P_MAX ? 'Target hit.' : 'Above target — fine.'}</p>
-        <div className="quick">
-          {[20, 30, 40].map(g => <button key={g} className="btn" onClick={() => addP(g)}>+{g} g</button>)}
-        </div>
-        <div className="inline">
-          <input inputMode="numeric" placeholder="Custom grams" value={grams} onChange={e => setGrams(e.target.value)} aria-label="Custom protein grams" />
-          <button className="btn" onClick={() => { addP(parseInt(grams) || 0); setGrams(''); }}>Add</button>
-        </div>
-        {protein.length > 0 && (
-          <ul className="hist">
-            {protein.map(p => <li key={p.id}><span>+{p.grams} g</span><button className="x" aria-label="Remove" onClick={() => db.protein.delete(p.id!)}>✕</button></li>)}
-          </ul>
-        )}
-      </Card>
+      <Food today={today} />
     </div>
   );
 }

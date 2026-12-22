@@ -210,3 +210,24 @@ ul.msets + ul.msets { margin-top: 8px; }
 .seg { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); background: var(--card); border-radius: 12px; padding: 4px; gap: 4px; }
 .seg button { min-height: 44px; border: 0; border-radius: 9px; background: none; font-weight: 600; }
 .seg button.on { background: var(--ink); color: var(--bg); }
+h3 { font-size: 16px; margin: 8px 0 0; }
+.grid4 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.mealform, .sheet { display: flex; flex-direction: column; gap: 10px; background: #262626; border-radius: 12px; padding: 12px; }
+.mealform .field input { background: #1d1d1d; }
+.big-macros { margin: 0; font-size: 16px; } .big-macros b { color: var(--accent); font-size: 20px; }
+.meals { list-style: none; margin: 0; padding: 0; }
+.meals li { border-top: 1px solid var(--line); padding: 6px 0; }
+.meal-row { display: flex; gap: 8px; align-items: center; }
+.meal-name { flex: 1; min-height: 48px; background: none; border: 0; text-align: left; display: flex; flex-direction: column; padding: 0; }
+.meal-name small { color: var(--muted); font-size: 13px; }
+.small-log { flex: none; min-height: 44px; padding: 0 12px; }
+.meal-more { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 0.8fr); gap: 6px; margin-top: 6px; }
+.meal-more .btn { padding: 0 6px; }
+.scanner { display: flex; flex-direction: column; gap: 10px; }
+.scan-view { position: relative; border-radius: 12px; overflow: hidden; background: #000; aspect-ratio: 4 / 3; }
+.scan-view video { width: 100%; height: 100%; object-fit: cover; display: block; }
+.scan-frame { position: absolute; left: 10%; right: 10%; top: 35%; bottom: 35%; border: 3px solid var(--accent); border-radius: 10px; box-shadow: 0 0 0 999px #0007; }
+.hist.food li { flex-wrap: nowrap; }
+.hist.food li > span:first-child { color: var(--ink); min-width: 0; flex: 1; }
+.hist.food li small { font-size: 13px; }
+.sheet .stepper { background: #1d1d1d; }

@@ -4,7 +4,7 @@ import { useSettings } from './hooks';
 import { fmtDate, ymd } from './logic';
 import { Card, Toggle } from './ui';
 import PlateCalc from './PlateCalc';
-import { bodyweightCsv, cardioCsv, proteinCsv, workoutsCsv } from './csv';
+import { bodyweightCsv, cardioCsv, foodCsv, proteinCsv, workoutsCsv } from './csv';
 
 const RULES: [string, string][] = [
   ['Progression', 'Keep the same weight until every set hits the top of the rep range, then add the smallest jump.'],
@@ -22,6 +22,7 @@ const RULES: [string, string][] = [
   ['Deload', 'If lifts stall 2 weeks in a row, do one week at half the sets and 3 RIR.'],
   ['Safety', 'Set safety arms for bench and squat when training alone.'],
   ['Protein', '150–180 g per day.'],
+  ['Food logging', 'Save meals you eat often once, then log with one tap. Scan packaged foods for exact label numbers (Open Food Facts, free). Protein from logged food and quick-adds counts toward 150–180 g and the protein streak.'],
   ['Calories', 'Maintenance to a slight surplus, aiming for +0.25–0.5 lb per week.'],
 ];
 
@@ -52,7 +53,7 @@ export default function More() {
     } catch (e) { setMsg('Import failed: ' + (e as Error).message); }
   }
   async function doWipe() {
-    if (!confirm('Delete ALL workouts, bodyweight and protein data? Export a backup first.')) return;
+    if (!confirm('Delete ALL workouts, bodyweight, food and protein data? Export a backup first.')) return;
     await wipeAll(); setMsg('All data wiped.');
   }
 
@@ -113,7 +114,8 @@ export default function More() {
         <div className="quick">
           <button className="btn" onClick={() => csv('workouts', workoutsCsv)}>Workouts CSV</button>
           <button className="btn" onClick={() => csv('bodyweight', bodyweightCsv)}>Bodyweight CSV</button>
-          <button className="btn" onClick={() => csv('protein', proteinCsv)}>Protein CSV</button>
+          <button className="btn" onClick={() => csv('nutrition-daily', proteinCsv)}>Daily macros CSV</button>
+          <button className="btn" onClick={() => csv('food-log', foodCsv)}>Food log CSV</button>
           <button className="btn" onClick={() => csv('cardio', cardioCsv)}>Cardio CSV</button>
         </div>
         <input ref={file} type="file" accept="application/json,.json" hidden onChange={e => { const f = e.target.files?.[0]; if (f) void doImport(f); e.target.value = ''; }} />

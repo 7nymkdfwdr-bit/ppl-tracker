@@ -194,3 +194,29 @@ describe('in-workout coaching', () => {
     expect(plannedWeek().Back).toBe(15);
   });
 });
+
+import { parseOff, scale, sum, kcalFrom, validBarcode } from './food';
+describe('food', () => {
+  const off = (n: object, extra: object = {}) => ({ status: 1, product: { product_name: 'Greek Yogurt', brands: 'Fage, Other', nutriments: n, ...extra } });
+  it('parses per-serving and per-100g', () => {
+    const p = parseOff(off({ proteins_100g: 10, carbohydrates_100g: 4, fat_100g: 0, 'energy-kcal_100g': 59, proteins_serving: 17, carbohydrates_serving: 6.8, fat_serving: 0, 'energy-kcal_serving': 100 }, { serving_size: '170 g', serving_quantity: 170 }), '0689544001737')!;
+    expect(p).toMatchObject({ name: 'Greek Yogurt', brand: 'Fage', servingG: 170, perServing: { protein: 17, kcal: 100 }, per100: { protein: 10 } });
+  });
+  it('derives serving from per-100g + serving quantity; kJ → kcal', () => {
+    const p = parseOff(off({ proteins_100g: 20, carbohydrates_100g: 50, fat_100g: 10, 'energy-kj_100g': 1674 }, { serving_quantity: '50' }), '1')!;
+    expect(p.per100!.kcal).toBe(400);
+    expect(p.perServing).toEqual({ protein: 10, carbs: 25, fat: 5, kcal: 200 });
+  });
+  it('not found / no nutrition → null', () => {
+    expect(parseOff({ status: 0 }, '1')).toBeNull();
+    expect(parseOff(off({}), '1')).toBeNull();
+  });
+  it('math helpers', () => {
+    expect(scale({ protein: 17, carbs: 6.8, fat: 0, kcal: 100 }, 1.5)).toEqual({ protein: 25.5, carbs: 10.2, fat: 0, kcal: 150 });
+    expect(sum([{ protein: 1.25, carbs: 0, fat: 0, kcal: 5 }, { protein: 2, carbs: 1, fat: 1, kcal: 10 }])).toMatchObject({ protein: 3.3, kcal: 15 });
+    expect(kcalFrom(40, 50, 10)).toBe(450);
+    expect(validBarcode('0689544001737')).toBe(true); expect(validBarcode('12ab')).toBe(false);
+  });
+});
+import { normBarcode } from './food';
+it('UPC-A normalizes to EAN-13', () => { expect(normBarcode('689544001737')).toBe('0689544001737'); expect(normBarcode('0689544001737')).toBe('0689544001737'); expect(normBarcode('12345670')).toBe('12345670'); });

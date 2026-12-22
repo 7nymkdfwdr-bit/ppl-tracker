@@ -119,7 +119,7 @@ export default function Today({ openSession }: { openSession: (id: number) => vo
 
       {choice === 'rest' ? (
         <>
-          <Card><p>Recover. Log bodyweight and protein on the Body tab.</p></Card>
+          <Card><p>Recover. Log bodyweight and food on the Body tab.</p></Card>
           {cond.cardio && <CardioCard plan={cond.cardio} date={today} title="Recovery cardio" />}
         </>
       ) : (

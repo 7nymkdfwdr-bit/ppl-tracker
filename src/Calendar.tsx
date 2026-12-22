@@ -1,3 +1,4 @@
+import { proteinByDate } from './food';
 import { useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from './db';
@@ -20,6 +21,7 @@ export default function Calendar({ openSession }: { openSession: (id: number) =>
   const sets = useLiveQuery(() => db.sets.toArray(), []) ?? [];
   const bw = useLiveQuery(() => db.bodyweight.get(sel), [sel]);
   const protein = useLiveQuery(() => db.protein.where('date').equals(sel).toArray(), [sel]) ?? [];
+  const food = useLiveQuery(() => db.food.where('date').equals(sel).toArray(), [sel]) ?? [];
   const cardio = useLiveQuery(() => db.cardio.toArray(), []) ?? [];
   const cardioDates = new Set(cardio.map(c => c.date));
   const dayCardio = cardio.filter(c => c.date === sel);
@@ -45,16 +47,14 @@ export default function Calendar({ openSession }: { openSession: (id: number) =>
   const doneDates = new Set(byDate.keys());
   const wk = workoutStreak(doneDates, today);
   const pw = weekStreak(doneDates, today);
-  const allProtein = useLiveQuery(() => db.protein.toArray(), []) ?? [];
-  const pTotals = new Map<string, number>();
-  for (const x of allProtein) pTotals.set(x.date, (pTotals.get(x.date) ?? 0) + x.grams);
+  const pTotals = useLiveQuery(() => proteinByDate(), []) ?? new Map<string, number>();
   const pr = proteinStreak(pTotals, today);
   const streak = wk.current;
 
   const daySessions = byDate.get(sel) ?? [];
   const planned = scheduledWorkout(sel);
   const isGame = settings.gameDayDates.includes(sel);
-  const pTotal = protein.reduce((a, p) => a + p.grams, 0);
+  const pTotal = Math.round(protein.reduce((a, p) => a + p.grams, 0) + food.reduce((a, f) => a + f.protein, 0));
 
   async function logPast(w: WorkoutId) {
     const id = await db.sessions.add({ date: sel, workoutId: w, gameDay: false, deload: settings.deloadWeek, short: false });
