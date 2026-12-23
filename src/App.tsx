@@ -45,7 +45,7 @@ export default function App() {
   const [sessionId, setSessionId] = useState<number | null>(null);
   const [settings] = useSettings();
   useEffect(() => { setTimerSound(settings.restSound); }, [settings.restSound]);
-  useEffect(() => { window.scrollTo(0, 0); }, [tab, sessionId]);
+  useEffect(() => { document.querySelector('main')?.scrollTo(0, 0); }, [tab, sessionId]);
 
   return (
     <>

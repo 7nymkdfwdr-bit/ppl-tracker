@@ -260,3 +260,10 @@ h3 { font-size: 16px; margin: 8px 0 0; }
 .cloud h3 { margin: 6px 0 0; }
 .sync-partners li { align-items: center; }
 .cloud input[type=email] { flex: 1; min-width: 0; }
+
+/* App shell: only <main> scrolls; the dock is part of the layout, not position:fixed.
+   iOS home-screen apps can draw fixed bars mid-screen during momentum scroll. */
+html, body { height: 100%; overflow: hidden; overscroll-behavior: none; }
+#root { height: 100vh; height: 100dvh; display: flex; flex-direction: column; }
+main { flex: 1 1 auto; min-height: 0; width: 100%; overflow-y: auto; overflow-x: clip; -webkit-overflow-scrolling: touch; overscroll-behavior-y: contain; padding-bottom: 24px; }
+.dock { position: relative; flex: 0 0 auto; }
