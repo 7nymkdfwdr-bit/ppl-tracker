@@ -15,7 +15,7 @@ class DB extends Dexie {
   products!: Table<Product, string>;
   foods!: Table<WeighedFood, number>;
   constructor() {
-    super('ppl-tracker');
+    super(import.meta.env.VITE_PREVIEW ? 'ppl-preview' : 'ppl-tracker'); // preview build keeps its own data
     this.version(1).stores({
       sessions: '++id, date, workoutId',
       sets: '++id, sessionId, exerciseId, [sessionId+exerciseId]',

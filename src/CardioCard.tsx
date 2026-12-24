@@ -68,9 +68,9 @@ export default function CardioCard({ plan, date, sessionId, title = 'Cardio — 
       <p className="note">{plan.note}</p>
       {logs.map(l => (
         <button key={l.id} className="set done" onClick={() => db.cardio.delete(l.id!)} aria-label="Logged cardio, tap to remove">
-          <span className="n">✓</span>
+          <span className="check" />
           <span><b>{ACTIVITIES[l.activity].name}</b> · {l.minutes} min{l.distance ? ` · ${l.distance} ${ACTIVITIES[l.activity].unit}` : ''}</span>
-          <span className="check">✕</span>
+          <span className="n" aria-hidden="true">✕</span>
         </button>
       ))}
       {!logs.length && (

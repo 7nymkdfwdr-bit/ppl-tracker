@@ -3,7 +3,7 @@ import { useEffect, useState, useSyncExternalStore } from 'react';
 /** One rest timer per person ('me' or a partner id). */
 interface TimerState { endAt: number; duration: number; label: string; who: string; fired: boolean }
 type Timers = Record<string, TimerState>;
-const KEY = 'ppl-rest-timer';
+const KEY = import.meta.env.VITE_PREVIEW ? 'ppl-preview-timer' : 'ppl-rest-timer';
 let state: Timers = (() => {
   try {
     const v = JSON.parse(localStorage.getItem(KEY) || 'null');

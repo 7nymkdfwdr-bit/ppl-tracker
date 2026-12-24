@@ -115,7 +115,7 @@ export default function SessionView({ id, close }: { id: number; close: () => vo
                     <button className={'set done' + cls} onClick={() => unlog(p, s)} aria-label={`${p.name} set ${i + 1} logged, tap to edit`}>
                       <span className="n">{i + 1}</span>
                       <span>{hasWeight(ex) ? <><b>{s.weight}</b> {weightLabel(ex)} × </> : null}<b>{s.reps}</b> reps{s.rir != null && <small className="muted"> · {s.rir >= 4 ? '4+' : s.rir} left</small>}</span>
-                      <span className="check">✓</span>
+                      <span className="check" aria-label="Logged" />
                     </button>
                     {s.rir == null && ex.kind !== 'plyo' && (
                       <div className="feel" role="group" aria-label={`How hard was ${p.name === 'You' ? 'your' : p.name + "'s"} set ${i + 1}? Reps left in the tank`}>
