@@ -21,7 +21,7 @@ export interface CloudWorkout {
 export interface TeamRealm { realmId: string; name: string; represents?: string; owner?: string; ownerName?: string }
 export interface TeamMember { id?: string; realmId: string; userId?: string; email?: string; name?: string; invite?: boolean; accepted?: Date; rejected?: Date; permissions?: { manage?: '*' | string[] } }
 
-export const cloud = new Dexie('ppl-sync', { addons: [dexieCloud] }) as Dexie & {
+export const cloud = new Dexie(import.meta.env.VITE_PREVIEW ? 'ppl-sync-preview' : 'ppl-sync', { addons: [dexieCloud] }) as Dexie & {
   workouts: DexieCloudTable<CloudWorkout, 'id'>;
   realms: Table<TeamRealm, string>;
   members: Table<TeamMember, string>;

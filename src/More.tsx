@@ -1,4 +1,5 @@
 import CloudCard from './CloudCard';
+import { loadSample } from './preview';
 import { useRef, useState } from 'react';
 import { exportAll, importAll, wipeAll } from './db';
 import { exportSync, importSync, isSyncFile, syncCounts } from './share';
@@ -79,6 +80,15 @@ export default function More() {
     <div className="page">
       <header className="hero"><h1>More</h1></header>
 
+      {import.meta.env.VITE_PREVIEW && (
+        <Card className="preview-card">
+          <h2>Design preview</h2>
+          <p className="note">This is a separate test copy. It has its own data and never touches or syncs with your real app.</p>
+          <button className="btn primary" onClick={async () => { if (confirm('Replace preview data with 3 weeks of sample workouts?')) { await loadSample(); setMsg('Sample data loaded.'); } }}>Load sample data</button>
+          <p className="note small">To see your own history here: in your real app, More → Export backup, then Import it below.</p>
+        </Card>
+      )}
+
       <Card>
         <h2>Settings</h2>
         <Toggle label="Deload week" sub="Half the sets (rounded up), 3 RIR" on={settings.deloadWeek} onChange={v => update({ deloadWeek: v })} />
@@ -89,7 +99,7 @@ export default function More() {
       <PlateCalc />
       <GeminiSetup />
 
-      <CloudCard />
+      {!import.meta.env.VITE_PREVIEW && <CloudCard />}
 
       <Card>
         <h2>Training partners</h2>
