@@ -57,7 +57,7 @@ export default function Calendar({ openSession }: { openSession: (id: number) =>
   const pTotal = Math.round(protein.reduce((a, p) => a + p.grams, 0) + food.reduce((a, f) => a + f.protein, 0));
 
   async function logPast(w: WorkoutId) {
-    const id = await db.sessions.add({ date: sel, workoutId: w, gameDay: false, deload: settings.deloadWeek, short: false });
+    const id = await db.sessions.add({ ...(import.meta.env.VITE_PREVIEW ? { trial: true } : {}), date: sel, workoutId: w, gameDay: false, deload: settings.deloadWeek, short: false });
     openSession(id);
   }
   async function del(id: number) {

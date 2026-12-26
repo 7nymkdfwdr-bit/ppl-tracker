@@ -2,7 +2,7 @@ import CloudCard from './CloudCard';
 import { loadSample } from './preview';
 import { useRef, useState } from 'react';
 import { exportAll, importAll, wipeAll } from './db';
-import { exportSync, importSync, isSyncFile, syncCounts } from './share';
+import { exportSync, exportTrial, importSync, isSyncFile, syncCounts } from './share';
 import { useSettings } from './hooks';
 import { fmtDate, ymd } from './logic';
 import { Card, Toggle } from './ui';
@@ -82,15 +82,23 @@ export default function More() {
 
       {import.meta.env.VITE_PREVIEW && (
         <Card className="preview-card">
-          <h2>Design preview</h2>
+          <h2>Push Mode trial</h2>
           <p className="note">This is a separate test copy. It has its own data and never touches or syncs with your real app.</p>
-          <button className="btn primary" onClick={async () => { if (confirm('Replace preview data with 3 weeks of sample workouts?')) { await loadSample(); setMsg('Sample data loaded.'); } }}>Load sample data</button>
-          <p className="note small">To see your own history here: in your real app, More → Export backup, then Import it below.</p>
+          <ol className="steps">
+            <li>In your real app: <b>More → Backup → Export</b>.</li>
+            <li>Here: import that file at the bottom of this page.</li>
+            <li>Log next week's workouts here. Keep food, bodyweight and cardio in your real app.</li>
+            <li>When you're done, tap <b>Send trial workouts</b>, then import that file in your real app. It only adds; nothing is replaced.</li>
+          </ol>
+          <button className="btn primary" onClick={async () => { const t = await exportTrial(); if (!t.sessions.length) { setMsg('No trial workouts logged yet.'); return; } await saveFile(`ppl-trial-${today}.json`, JSON.stringify(t), 'application/json', `${t.sessions.length} trial workout${t.sessions.length === 1 ? '' : 's'}`); }}>Send trial workouts</button>
+          <p className="note small"><b>Don't</b> import a full backup from this page into your real app. Your partner's own workouts should be logged on their phone. This page needs internet to open.</p>
+          <button className="btn" onClick={async () => { if (confirm('Replace preview data with 3 weeks of sample workouts?')) { await loadSample(); setMsg('Sample data loaded.'); } }}>Load sample data</button>
         </Card>
       )}
 
       <Card>
         <h2>Settings</h2>
+        <Toggle label="Push Mode" sub="Beat last time, all-out last sets on small lifts" on={!!settings.pushMode} onChange={v => update({ pushMode: v })} />
         <Toggle label="Deload week" sub="Half the sets (rounded up), 3 RIR" on={settings.deloadWeek} onChange={v => update({ deloadWeek: v })} />
         <Toggle label="Rest timer sound" sub="Beep at zero (vibration on Android too)" on={settings.restSound} onChange={v => update({ restSound: v })} />
         <Toggle label="Keep screen on during workouts" sub="So the timer can alert you" on={settings.keepAwake} onChange={v => update({ keepAwake: v })} />

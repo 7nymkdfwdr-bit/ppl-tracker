@@ -4,6 +4,7 @@ import { bestE1rm, fmtDate, hasWeight, progression, topWeight, totalReps, type S
 import { PROGRAM, WORKOUT_IDS, exById, type Exercise } from './types';
 import { Card, LineChart } from './ui';
 import WeeklyMuscles from './WeeklyMuscles';
+import { pushPlan } from './push';
 
 function current(ex: Exercise, p: SessionPerf) {
   if (!hasWeight(ex)) return `${totalReps(p)} reps`;
@@ -20,7 +21,8 @@ export default function History() {
   const top = useRef<HTMLDivElement>(null);
   const ex = exById(exId)!;
   const h = history?.get(exId) ?? [];
-  const st = progression(ex, h);
+  const judge = (x: Exercise, hh: SessionPerf[]) => settings.pushMode ? pushPlan(x, hh, 'push').status : progression(x, hh);
+  const st = judge(ex, h);
   const pick = (id: string) => { setExId(id); top.current?.scrollIntoView({ behavior: 'smooth' }); };
 
   return (
@@ -77,7 +79,7 @@ export default function History() {
             {PROGRAM.workouts[w].exercises.map(e => {
               const hh = history?.get(e.id) ?? [];
               const last = hh[hh.length - 1], firstP = hh[0];
-              const s = progression(e, hh);
+              const s = judge(e, hh);
               const gain = last && hasWeight(e) ? topWeight(last) - topWeight(firstP) : 0;
               return (
                 <li key={e.id}>

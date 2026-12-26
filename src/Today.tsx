@@ -8,6 +8,7 @@ import { Card, Toggle } from './ui';
 import { workoutStreak } from './streaks';
 import CardioCard from './CardioCard';
 import { ACTIVITIES, type Readiness } from './types';
+import { heavy } from './push';
 
 export default function Today({ openSession }: { openSession: (id: number) => void }) {
   const today = ymd();
@@ -17,6 +18,7 @@ export default function Today({ openSession }: { openSession: (id: number) => vo
   const [short, setShort] = useState(false);
   const [withP, setWithP] = useState<string[]>([]);
   const [readiness, setReadiness] = useState<Readiness>('normal');
+  const [school, setSchool] = useState(false);
   const [newName, setNewName] = useState('');
   const history = useHistory();
   const open = useLiveQuery(() => db.sessions.filter(s => !s.completedAt && !s.partnerId).toArray(), []);
@@ -26,7 +28,7 @@ export default function Today({ openSession }: { openSession: (id: number) => vo
   const toggleDate = (d: string, on: boolean) =>
     update({ gameDayDates: on ? [...new Set([...settings.gameDayDates, d])] : settings.gameDayDates.filter(x => x !== d) });
 
-  const stalled = history ? ALL_EXERCISES.filter(e => progression(e, history.get(e.id) ?? []).kind === 'stalled') : [];
+  const stalled = history ? ALL_EXERCISES.filter(e => progression(e, settings.pushMode ? heavy(history.get(e.id) ?? []) : history.get(e.id) ?? []).kind === 'stalled') : [];
   const resumable = open?.find(s => s.date === today);
   const doneDates = useLiveQuery(async () => {
     const ids = new Set((await db.sets.toArray()).map(x => x.sessionId));
@@ -36,7 +38,7 @@ export default function Today({ openSession }: { openSession: (id: number) => vo
 
   async function start(w: WorkoutId) {
     // fresh object per add: Dexie writes the new id back into the object it is given
-    const base = () => ({ date: today, workoutId: w, gameDay: isLegs(w) && gameDay, gameWindow: gameDay, deload: settings.deloadWeek, short, readiness });
+    const base = () => ({ date: today, workoutId: w, gameDay: isLegs(w) && gameDay, gameWindow: gameDay, deload: settings.deloadWeek, short, readiness, ...(settings.pushMode && school ? { school } : {}), ...(import.meta.env.VITE_PREVIEW ? { trial: true } : {}) });
     const id = await db.sessions.add(base());
     for (const pid of withP) if (settings.partners.some(p => p.id === pid)) await db.sessions.add({ ...base(), partnerId: pid, linkedTo: id });
     openSession(id);
@@ -76,6 +78,7 @@ export default function Today({ openSession }: { openSession: (id: number) => vo
               <button key={k} role="radio" aria-checked={readiness === k} className={readiness === k ? 'on' : ''} onClick={() => setReadiness(k)}>{l}</button>
             ))}
           </div>
+          {settings.pushMode && readiness === 'fresh' && <small className="muted">You'll get a tougher target on your first lift.</small>}
           {readiness === 'beat' && <small className="muted">Starting weights will be about 10% lighter today.</small>}
         </div>
       )}
@@ -93,6 +96,7 @@ export default function Today({ openSession }: { openSession: (id: number) => vo
       <Card>
         <Toggle label="Game / meet today" on={settings.gameDayDates.includes(today)} onChange={v => toggleDate(today, v)} />
         <Toggle label="Game / meet tomorrow" on={settings.gameDayDates.includes(addDays(today, 1))} onChange={v => toggleDate(addDays(today, 1), v)} />
+        {settings.pushMode && !resumable && choice !== 'rest' && <Toggle label="School workout today" sub="Match last time, no all-out sets" on={school} onChange={setSchool} />}
         <Toggle label="Deload week" sub="Half the sets, 3 RIR on everything" on={settings.deloadWeek} onChange={v => update({ deloadWeek: v })} />
         <Toggle label="Short on time" sub="Drops the last exercise or pair" on={short} onChange={setShort} />
         <div className="partner-pick">

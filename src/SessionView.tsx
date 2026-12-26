@@ -8,6 +8,7 @@ import { timer, unlockAudio, useWakeLock } from './timer';
 import { Card, Stepper } from './ui';
 import { describe, loadBar } from './plates';
 import CardioCard from './CardioCard';
+import { dayKind, heavy, isChallenge, pushPlan } from './push';
 
 type Draft = Record<string, { weight: number; reps: number }>;
 interface Person { key: string; who: string; name: string; sessionId: number; partner: boolean }
@@ -36,12 +37,16 @@ export default function SessionView({ id, close }: { id: number; close: () => vo
   const hist = (p: Person, exId: string): SessionPerf[] => histories.get(p.key)?.get(exId) ?? [];
   const logged = (p: Person, exId: string, i: number) => sets.find(s => s.sessionId === p.sessionId && s.exerciseId === exId && s.setIndex === i);
 
+  const push = !!settings.pushMode;
+  const day = (p: Person) => dayKind(session!, p.partner);
+  const planFor = (p: Person, ex: PlannedExercise) => pushPlan(ex, hist(p, ex.id), day(p), ex.id === list[0]?.id);
+
   function valueFor(p: Person, ex: PlannedExercise, i: number) {
     const key = `${p.key}:${ex.id}:${i}`;
     if (draft[key]) return draft[key];
     const h = hist(p, ex.id);
     if (h.length) {
-      const v = prefill(ex, h, i);
+      const v = push ? planFor(p, ex).at(i) : prefill(ex, h, i);
       return session!.readiness === 'beat' && !p.partner ? { ...v, weight: readinessWeight(ex, v.weight) } : v;
     }
     const prev = sets!.filter(s => s.sessionId === p.sessionId && s.exerciseId === ex.id && s.setIndex < i).sort((a, b) => b.setIndex - a.setIndex)[0];
@@ -90,7 +95,7 @@ export default function SessionView({ id, close }: { id: number; close: () => vo
               <p className="targets">{ex.sets} × {ex.min}–{ex.max}{ex.perSide ? ' per side' : ''} · {ex.rir} RIR · rest {fmtRest(ex.rest)}</p>
               <p className="note">{ex.note}</p>
               {people.map(p => {
-                const h = hist(p, ex.id), st = progression(ex, h), last = h[h.length - 1];
+                const h = push ? heavy(hist(p, ex.id)) : hist(p, ex.id), st = push ? planFor(p, ex).status : progression(ex, h), last = h[h.length - 1];
                 return (
                   <div key={p.key}>
                     <p className={'status ' + st.kind}>{multi && <b>{p.name}: </b>}{st.text}</p>
@@ -147,6 +152,7 @@ export default function SessionView({ id, close }: { id: number; close: () => vo
                       onChange={r => setVal(p, ex, i, { ...v, reps: Math.round(r) })}
                       onStep={d => setVal(p, ex, i, { ...v, reps: Math.max(0, v.reps + d) })} />
                     <button className="log" onClick={() => log(p, ex, i)} aria-label={`Log set ${i + 1} for ${p.name}`}>Log</button>
+                    {push && isChallenge(ex, i, ex.sets, day(p)) && <div className="plates-line challenge"><b>Challenge set:</b> go until you can't do another clean rep.</div>}
                     {plateText && <div className="plates-line">{plateText}</div>}
                   </div>
                 );
@@ -163,13 +169,14 @@ export default function SessionView({ id, close }: { id: number; close: () => vo
         <div>
           <small>{fmtDate(session.date)}</small>
           <h1>{PROGRAM.workouts[session.workoutId].name}</h1>
-          <small className="muted">{[multi && 'With ' + people.slice(1).map(p => p.name).join(', '), session.gameDay && 'Game day', session.deload && 'Deload', session.short && 'Short'].filter(Boolean).join(' · ')}</small>
+          <small className="muted">{[multi && 'With ' + people.slice(1).map(p => p.name).join(', '), session.gameDay && 'Game day', session.deload && 'Deload', session.short && 'Short', session.school && 'School day'].filter(Boolean).join(' · ')}</small>
         </div>
         <div className="count"><b>{mine}</b>/{total}<small>your sets</small></div>
       </header>
 
       {session.readiness === 'beat' && <p className="advice down">Beat-up day: your starting weights are about 10% lighter. Rate each set and the app will move you back up if it feels good.</p>}
-      {session.readiness === 'fresh' && <p className="advice up">Feeling fresh: rate each set honestly. If it's easy, the app will push the weight up.</p>}
+      {session.readiness === 'fresh' && <p className="advice up">Feeling fresh: {push && !session.school && !session.deload && !session.gameDay ? 'your first lift has a tougher target. ' : ''}Rate each set honestly. If it's easy, the app will push the weight up.</p>}
+      {push && !session.deload && !session.gameDay && <p className="note small">Rate every set. On squats, bench and other big lifts, stop with 1–2 good reps left. Stop for sharp pain.</p>}
       {notJoined.length > 0 && (
         <div className="plist">
           {notJoined.map(p => <button key={p.id} className="chip" onClick={() => addPartner(p.id)}>+ {p.name} joins</button>)}

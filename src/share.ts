@@ -40,6 +40,12 @@ async function pack(filter: (s: Session) => boolean): Promise<SharedSession[]> {
   return out.sort((a, b) => a.date.localeCompare(b.date));
 }
 
+/** Preview only: workouts logged in the trial, in a form the real app adds to your own history (nothing is replaced). */
+export async function exportTrial(): Promise<V1File> {
+  const sessions = await pack(s => !s.partnerId && !!s.trial);
+  return { app: 'ppl-tracker', kind: 'partner-workouts', partnerName: '', sessions: sessions.map(({ trial: _t, syncHash: _h, cloudSeen: _c, ...s }) => s) };
+}
+
 export async function exportSync(partner: Partner): Promise<SyncFile> {
   const me = await myIdentity();
   return {

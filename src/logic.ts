@@ -94,7 +94,7 @@ export function groups<T extends Exercise>(list: T[]): T[][] {
 }
 
 // ---------- progression ----------
-export interface SessionPerf { sessionId: number; date: string; sets: SetLog[] }
+export interface SessionPerf { sessionId: number; date: string; sets: SetLog[]; light?: boolean }
 export const topWeight = (p: SessionPerf) => Math.max(...p.sets.map(s => s.weight));
 export const totalReps = (p: SessionPerf) => p.sets.reduce((a, s) => a + s.reps, 0);
 export const e1rm = (w: number, reps: number) => w * (1 + reps / 30);

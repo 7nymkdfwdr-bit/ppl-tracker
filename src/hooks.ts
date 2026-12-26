@@ -2,6 +2,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { db, DEFAULT_SETTINGS, getSettings, saveSettings } from './db';
 import type { SessionPerf } from './logic';
 import type { Settings } from './types';
+import { isLight } from './push';
 
 export function useSettings(): [Settings, (patch: Partial<Settings>) => Promise<void>] {
   const s = useLiveQuery(getSettings, [], DEFAULT_SETTINGS);
@@ -27,7 +28,7 @@ export function useHistories(exclude: number[] = []) {
       const who = personOf(sess);
       let pm = acc.get(who); if (!pm) acc.set(who, (pm = new Map()));
       let m = pm.get(st.exerciseId); if (!m) pm.set(st.exerciseId, (m = new Map()));
-      let p = m.get(st.sessionId); if (!p) m.set(st.sessionId, (p = { sessionId: st.sessionId, date: sess.date, sets: [] }));
+      let p = m.get(st.sessionId); if (!p) m.set(st.sessionId, (p = { sessionId: st.sessionId, date: sess.date, sets: [], light: isLight(sess) }));
       p.sets.push(st);
     }
     const out = new Map<string, History>();

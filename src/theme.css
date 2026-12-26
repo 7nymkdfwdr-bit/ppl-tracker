@@ -158,3 +158,16 @@ svg .line-me, svg polyline:first-of-type { stroke: var(--red); }
 .err { color: var(--red-hi); }
 @media (prefers-reduced-motion: reduce) { .check { animation: none; } }
 .set.done:has(> .check:first-child) { padding-left: 14px; }
+
+.challenge { color: var(--ink); }
+.challenge b { color: var(--red-hi); }
+.preview-card .steps { color: var(--soft); }
+
+/* Room for full numbers (185, 102.5) in the steppers, including inside supersets. */
+.superset { padding: 6px; }
+.superset .ss-label { padding: 4px 6px 0; }
+.card.ex { padding: 14px 12px; }
+.set { gap: 5px; grid-template-columns: 16px minmax(0, 1.12fr) minmax(0, 1fr) 54px; }
+.set:not(:has(.stepper + .stepper)) { grid-template-columns: 16px minmax(0, 1fr) 54px; }
+.stepper { grid-template-columns: 34px minmax(0, 1fr) 34px; }
+.stepper input { font-size: 24px; letter-spacing: 0; }
