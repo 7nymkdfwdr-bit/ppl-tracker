@@ -40,7 +40,7 @@ export type Readiness = 'fresh' | 'normal' | 'beat';
 export interface SetLog { id?: number; sessionId: number; exerciseId: string; setIndex: number; weight: number; reps: number; timestamp: number; rir?: number }
 export interface BodyweightEntry { date: string; lb: number }
 export interface ProteinEntry { id?: number; date: string; grams: number }
-export interface Settings { units: 'lb'; restSound: boolean; gameDayDates: string[]; deloadWeek: boolean; keepAwake: boolean; plates: Plate[]; barLb: number; partners: Partner[]; macros: MacroSettings; myId?: string; myName?: string; pushMode?: boolean }
+export interface Settings { units: 'lb'; restSound: boolean; gameDayDates: string[]; /** Trained out of town: counts for streaks only, holds no lifts or weights. */ awayDates: string[]; deloadWeek: boolean; keepAwake: boolean; plates: Plate[]; barLb: number; partners: Partner[]; macros: MacroSettings; myId?: string; myName?: string; pushMode?: boolean }
 /** auto: from 7-day bodyweight avg (+ adjust kcal). manual: user's own numbers. */
 export interface MacroSettings { mode: 'auto' | 'manual'; adjust: number; lastAdjust?: string; kcal: number; carbs: number; fat: number }
 export interface Partner { id: string; name: string; remoteId?: string; cloudId?: string }
