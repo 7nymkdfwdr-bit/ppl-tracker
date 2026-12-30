@@ -6,6 +6,7 @@ import { useSettings } from './hooks';
 import { addDays, dayOf, fmtDate, hasWeight, isLegs, parseYmd, scheduledWorkout, ymd } from './logic';
 import { ACTIVITIES, PROGRAM, WORKOUT_IDS, exById, type WorkoutId } from './types';
 import { Card } from './ui';
+import DayMarks, { markedDates } from './DayMarks';
 import { proteinStreak, weekStreak, workoutStreak } from './streaks';
 
 export const KIND_COLOR = { push: 'var(--accent)', pull: 'var(--blue)', legs: 'var(--green)' } as const;
@@ -41,11 +42,12 @@ export default function Calendar({ openSession }: { openSession: (id: number) =>
   const shift = (n: number) => { const d = new Date(first); d.setMonth(d.getMonth() + n); setMonth(ymd(d).slice(0, 7)); };
 
   // stats
-  const awayOnly = settings.awayDates.filter(d => !byDate.has(d)); // counted once if a workout was logged too
+  const marked = markedDates(settings);
+  const awayOnly = marked.filter(d => !byDate.has(d)); // counted once if a workout was logged too
   const inMonth = done.filter(s => s.date.startsWith(month)).length + awayOnly.filter(d => d.startsWith(month)).length;
   const weekStart = addDays(today, -parseYmd(today).getDay());
   const thisWeek = new Set([...done.map(s => s.date), ...awayOnly].filter(d => d >= weekStart && d <= today)).size;
-  const doneDates = new Set([...byDate.keys(), ...settings.awayDates]);
+  const doneDates = new Set([...byDate.keys(), ...marked]);
   const wk = workoutStreak(doneDates, today);
   const pw = weekStreak(doneDates, today);
   const pTotals = useLiveQuery(() => proteinByDate(), []) ?? new Map<string, number>();
@@ -108,8 +110,8 @@ export default function Calendar({ openSession }: { openSession: (id: number) =>
             const ss = byDate.get(d) ?? [];
             const k = ss[0] && kindOf(ss[0].workoutId);
             return (
-              <button key={d} role="gridcell" aria-label={`${fmtDate(d)}${ss.length ? ', ' + ss.map(s => PROGRAM.workouts[s.workoutId].name).join(', ') : ''}${settings.awayDates.includes(d) ? ', out of town workout' : ''}`}
-                className={['day', d.slice(0, 7) !== month && 'out', d === today && 'today', d === sel && 'sel', settings.gameDayDates.includes(d) && 'game', cardioDates.has(d) && 'cardio', settings.awayDates.includes(d) && !ss.length && 'away'].filter(Boolean).join(' ')}
+              <button key={d} role="gridcell" aria-label={`${fmtDate(d)}${ss.length ? ', ' + ss.map(s => PROGRAM.workouts[s.workoutId].name).join(', ') : ''}${settings.awayDates.includes(d) ? ', out of town workout' : ''}${settings.schoolDates.includes(d) ? ', school workout' : ''}`}
+                className={['day', d.slice(0, 7) !== month && 'out', d === today && 'today', d === sel && 'sel', settings.gameDayDates.includes(d) && 'game', cardioDates.has(d) && 'cardio', settings.awayDates.includes(d) && !ss.length && 'away', settings.schoolDates.includes(d) && !ss.length && 'school'].filter(Boolean).join(' ')}
                 style={k ? { background: KIND_COLOR[k], color: '#111' } : undefined}
                 onClick={() => setSel(d)}>
                 {Number(d.slice(8))}
@@ -121,6 +123,7 @@ export default function Calendar({ openSession }: { openSession: (id: number) =>
         <div className="legend">
           {(['push', 'pull', 'legs'] as const).map(k => <span key={k}><i style={{ background: KIND_COLOR[k] }} />{k[0].toUpperCase() + k.slice(1)}</span>)}
           <span><i className="away-key" />Out of town</span>
+          <span><i className="school-key" />School</span>
           <span><i className="ring" />Game/meet</span>
           <span><i style={{ background: 'var(--blue)', width: 6, height: 6 }} />Cardio</span>
         </div>
@@ -173,11 +176,7 @@ export default function Calendar({ openSession }: { openSession: (id: number) =>
             </div>
           );
         })}
-        {isAway ? (
-          <div className="away-note"><span><b>Out of town workout</b><small>Streak kept. Weights unchanged.</small></span><button className="btn" onClick={() => update({ awayDates: settings.awayDates.filter(d => d !== sel) })}>Undo</button></div>
-        ) : !daySessions.length && sel <= today && (
-          <button className="btn" onClick={() => update({ awayDates: [...settings.awayDates, sel] })}>Out of town workout</button>
-        )}
+        <DayMarks date={sel} settings={settings} update={update} offer={!daySessions.length && sel <= today} />
         {!daySessions.length && !isAway && sel <= today && (
           <>
             <p className="muted small">No workout logged. Log one for this day:</p>

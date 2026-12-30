@@ -7,6 +7,7 @@ import { ALL_EXERCISES, PROGRAM, WORKOUT_IDS, type WorkoutId } from './types';
 import { Card, Toggle } from './ui';
 import { workoutStreak } from './streaks';
 import CardioCard from './CardioCard';
+import DayMarks, { markedDates } from './DayMarks';
 import { ACTIVITIES, type Readiness } from './types';
 import { heavy } from './push';
 
@@ -28,16 +29,13 @@ export default function Today({ openSession }: { openSession: (id: number) => vo
   const toggleDate = (d: string, on: boolean) =>
     update({ gameDayDates: on ? [...new Set([...settings.gameDayDates, d])] : settings.gameDayDates.filter(x => x !== d) });
 
-  const away = settings.awayDates.includes(today);
-  const setAway = (on: boolean) => update({ awayDates: on ? [...new Set([...settings.awayDates, today])] : settings.awayDates.filter(d => d !== today) });
-
   const stalled = history ? ALL_EXERCISES.filter(e => progression(e, settings.pushMode ? heavy(history.get(e.id) ?? []) : history.get(e.id) ?? []).kind === 'stalled') : [];
   const resumable = open?.find(s => s.date === today);
   const doneDates = useLiveQuery(async () => {
     const ids = new Set((await db.sets.toArray()).map(x => x.sessionId));
     return new Set((await db.sessions.toArray()).filter(s => ids.has(s.id!) && !s.partnerId).map(s => s.date));
   }, []);
-  const streak = doneDates ? workoutStreak(new Set([...doneDates, ...settings.awayDates]), today).current : 0;
+  const streak = doneDates ? workoutStreak(new Set([...doneDates, ...markedDates(settings)]), today).current : 0;
 
   async function start(w: WorkoutId) {
     // fresh object per add: Dexie writes the new id back into the object it is given
@@ -95,16 +93,12 @@ export default function Today({ openSession }: { openSession: (id: number) => vo
         </button>
       )}
       {doneToday?.map(s => <p key={s.id} className="muted center">✓ {PROGRAM.workouts[s.workoutId].name} done today</p>)}
-      {away ? (
-        <div className="away-note"><span><b>Out of town workout</b><small>Streak kept. Weights unchanged.</small></span><button className="btn" onClick={() => setAway(false)}>Undo</button></div>
-      ) : !resumable && !doneToday?.length && (
-        <button className="btn" onClick={() => setAway(true)}>Out of town workout</button>
-      )}
+      <DayMarks date={today} settings={settings} update={update} offer={!resumable && !doneToday?.length} />
 
       <Card>
         <Toggle label="Game / meet today" on={settings.gameDayDates.includes(today)} onChange={v => toggleDate(today, v)} />
         <Toggle label="Game / meet tomorrow" on={settings.gameDayDates.includes(addDays(today, 1))} onChange={v => toggleDate(addDays(today, 1), v)} />
-        {settings.pushMode && !resumable && choice !== 'rest' && <Toggle label="School workout today" sub="Match last time, no all-out sets" on={school} onChange={setSchool} />}
+        {settings.pushMode && !resumable && choice !== 'rest' && <Toggle label="Ease off after school" sub="Match last time, no all-out sets" on={school} onChange={setSchool} />}
         <Toggle label="Deload week" sub="Half the sets, 3 RIR on everything" on={settings.deloadWeek} onChange={v => update({ deloadWeek: v })} />
         <Toggle label="Short on time" sub="Drops the last exercise or pair" on={short} onChange={setShort} />
         <div className="partner-pick">
