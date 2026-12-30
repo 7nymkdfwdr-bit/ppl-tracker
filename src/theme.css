@@ -168,8 +168,10 @@ svg .line-me, svg polyline:first-of-type { stroke: var(--red); }
 .stepper { grid-template-columns: 34px minmax(0, 1fr) 34px; }
 .stepper input { font-size: 24px; letter-spacing: 0; }
 
-/* Out of town: a trained day with no lifts behind it */
+/* Out of town (dashed) and school (solid): a trained day with no lifts behind it */
 .day.away { border: 2px dashed var(--soft); }
+.day.school { border: 2px solid var(--soft); }
+.legend .school-key { background: none; border: 1.5px solid var(--soft); border-radius: 3px; box-sizing: border-box; }
 .legend .away-key { border: 1.5px dashed var(--soft); border-radius: 3px; box-sizing: border-box; }
 .legend { flex-wrap: wrap; }
 .away-note { display: flex; align-items: center; justify-content: space-between; gap: 12px; background: var(--raise); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; }

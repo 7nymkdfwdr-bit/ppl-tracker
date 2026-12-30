@@ -16,7 +16,7 @@ const RULES: [string, string][] = [
   ['Set feedback', 'After each set, tap how many reps you had left. Easier than the target: the next set goes up. Harder (or short of the rep range): it goes down. On target: same weight.'],
   ['Readiness', 'Pick how you feel before starting. "Beat up" starts every lift about 10% lighter; rate your sets and the app brings you back up.'],
   ['Physique focus', 'Extra side-delt and lat volume (lateral raises 4×/week, straight-arm pulldowns) for a wider upper body; strength progression on the main lifts is unchanged.'],
-  ['Out of town', 'Trained somewhere else? Tap "Out of town workout" on Today, or on any past day in the Calendar. It keeps your streaks and never touches your weights or suggestions.'],
+  ['Out of town / school', 'Trained somewhere else? Tap "Out of town workout" or "School workout" on Today, or on any past day in the Calendar. It keeps your streaks and never touches your weights or suggestions.'],
   ['Supersets', 'Do A1, then A2, then rest 60–90 s.'],
   ['Warm-up', '2 min of jump rope, then sets at ~50% and ~75% of working weight on the first lift.'],
   ['Plyometrics', 'After the warm-up, before lifting, while fresh. Low volume in season. Every rep fast and full effort with full rest; stop a set when height or speed drops. Land soft; step down from the box.'],
