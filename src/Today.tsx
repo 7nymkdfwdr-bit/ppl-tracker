@@ -108,7 +108,7 @@ export default function Today({ openSession }: { openSession: (id: number) => vo
             <button className="chip" onClick={() => setEditGym('new')}>+ New gym</button>
           </div>
           {gymId ? <div className="away-note"><span><b>{settings.gyms.find(g => g.id === gymId)!.name}</b><small>{gymId === mainId ? 'Your main gym.' : 'Today only. Usual weights don\'t change.'}</small></span><button className="btn" onClick={() => setEditGym(gymId)}>Edit</button></div>
-            : <small className="muted">New place? Take photos of the equipment and get a workout that fits it.</small>}
+            : <small className="muted">{settings.gyms.length > 0 && 'Tap a saved gym to switch today\'s workout to it. '}New place? Take photos of the equipment and get a workout that fits it.</small>}
         </Card>
       )}
 

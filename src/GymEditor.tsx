@@ -91,7 +91,8 @@ export default function GymEditor({ gym, today, focus, settings, update, close }
           <p className="muted small center">Keeps your streak. Your usual weights don't change.</p>
           <button className="btn" onClick={() => save('main')}>Make this my main gym</button>
           <p className="muted small center">Changes all 6 workouts until you switch back. Your history is kept.</p>
-          {gym && <button className="btn" onClick={() => save('only')}>Save changes only</button>}
+          <button className="btn" onClick={() => save('only')}>{gym ? 'Save changes only' : 'Save for later'}</button>
+          {!gym && <p className="muted small center">Nothing changes today. It'll be a button on Today, one tap when you're there.</p>}
         </>}
       <button className="btn ghost" onClick={close}>Cancel</button>
     </div>
