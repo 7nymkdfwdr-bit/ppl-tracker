@@ -9,7 +9,7 @@ export const isLight = (s: Pick<Session, 'deload' | 'gameDay' | 'readiness' | 'p
 /** Small lifts that are safe to take all the way on the last set. No squats, presses, nordics or anything over the face. */
 const CHALLENGE = new Set(['latraise', 'latraiseB', 'latraiseC', 'latraiseL', 'hammer', 'dbcurl', 'reardelt', 'facepull', 'sapull', 'hlr', 'crunch', 'calfA', 'calfB']);
 export const isChallenge = (ex: Exercise, setIndex: number, sets: number, day: Day) =>
-  day !== 'light' && day !== 'school' && CHALLENGE.has(ex.id) && setIndex === sets - 1;
+  day !== 'light' && day !== 'school' && CHALLENGE.has(ex.id.split('@')[1] ?? ex.id) && !ex.id.startsWith('pullover@') && setIndex === sets - 1;
 
 /** push: beat last time. fresh: a tougher target on the first lift. school: match last time. light: deload, beat up or game day. */
 export type Day = 'push' | 'fresh' | 'school' | 'light';

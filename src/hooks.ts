@@ -14,8 +14,9 @@ export type History = Map<string, SessionPerf[]>;
 export const personOf = (s: { partnerId?: string }) => s.partnerId ?? '';
 
 /** person → exerciseId → sessions oldest→newest with that exercise's sets. Excludes the given sessions (in progress). */
-export function useHistories(exclude: number[] = []) {
-  const key = exclude.join(',');
+/** Today-only workouts at another gym never count, except inside another one, where its stand-in lifts are remembered. */
+export function useHistories(exclude: number[] = [], oneDay = false) {
+  const key = exclude.join(',') + oneDay;
   return useLiveQuery(async () => {
     const ex = new Set(exclude);
     const [sessions, sets] = await Promise.all([db.sessions.toArray(), db.sets.toArray()]);
@@ -24,7 +25,7 @@ export function useHistories(exclude: number[] = []) {
     for (const st of sets) {
       if (ex.has(st.sessionId)) continue;
       const sess = byId.get(st.sessionId);
-      if (!sess) continue;
+      if (!sess || (sess.oneDay && !(oneDay && st.exerciseId.includes('@')))) continue;
       const who = personOf(sess);
       let pm = acc.get(who); if (!pm) acc.set(who, (pm = new Map()));
       let m = pm.get(st.exerciseId); if (!m) pm.set(st.exerciseId, (m = new Map()));
