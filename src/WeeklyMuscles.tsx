@@ -4,11 +4,14 @@ import { db } from './db';
 import { addDays, fmtDate, ymd } from './logic';
 import { MUSCLES, loggedSets, plannedWeek, weekStart } from './muscles';
 import { Card } from './ui';
+import { useSettings } from './hooks';
+import { mainProgram } from './gyms';
 import { CONDITIONING } from './types';
 
 const fmt = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
 
 export default function WeeklyMuscles({ person = '' }: { person?: string }) {
+  const [settings] = useSettings();
   const thisWeek = weekStart(ymd());
   const [from, setFrom] = useState(thisWeek);
   const to = addDays(from, 6);
@@ -18,7 +21,7 @@ export default function WeeklyMuscles({ person = '' }: { person?: string }) {
     const cardioMin = person ? 0 : (await db.cardio.where('date').between(from, to, true, true).toArray()).reduce((a, c) => a + c.minutes, 0);
     return { t: loggedSets(sets, id => dates.get(id), from, to), cardioMin };
   }, [from, to, person]);
-  const plan = plannedWeek();
+  const plan = plannedWeek(Object.values(mainProgram(settings)).flat());
   const t = data?.t;
   const scale = Math.max(...MUSCLES.map(m => Math.max(plan[m], t?.[m] ?? 0)));
   const total = t ? MUSCLES.reduce((a, m) => a + t[m], 0) : 0;

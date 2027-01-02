@@ -176,3 +176,8 @@ svg .line-me, svg polyline:first-of-type { stroke: var(--red); }
 .legend { flex-wrap: wrap; }
 .away-note { display: flex; align-items: center; justify-content: space-between; gap: 12px; background: var(--raise); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; }
 .away-note small { display: block; color: var(--muted); font-size: 14px; }
+
+/* Other gyms */
+.gym-pick { margin: 10px 0; }
+.gym-plan select { width: 100%; grid-column: 1 / -1; }
+.gyms .status { margin: 0; }

@@ -2,11 +2,12 @@ import { useMemo, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from './db';
 import { useHistories, useSettings } from './hooks';
-import { conditioningFor, nextSetAdvice, readinessWeight, fmtDate, fmtRest, groups, hasWeight, plan, prefill, progression, stepWeight, weightLabel, type PlannedExercise, type SessionPerf } from './logic';
+import { conditioningFor, nextSetAdvice, readinessWeight, sameAs, topWeight, fmtDate, fmtRest, groups, hasWeight, plan, prefill, progression, stepWeight, weightLabel, type PlannedExercise, type SessionPerf } from './logic';
 import { PROGRAM, type SetLog } from './types';
 import { timer, unlockAudio, useWakeLock } from './timer';
 import { Card, Stepper } from './ui';
 import { describe, loadBar } from './plates';
+import { GYM_PLATES } from './gyms';
 import CardioCard from './CardioCard';
 
 type Draft = Record<string, { weight: number; reps: number }>;
@@ -17,14 +18,14 @@ export default function SessionView({ id, close }: { id: number; close: () => vo
   const linked = useLiveQuery(() => db.sessions.filter(s => s.linkedTo === id).toArray(), [id]);
   const ids = [id, ...(linked ?? []).map(s => s.id!)];
   const sets = useLiveQuery(() => db.sets.where('sessionId').anyOf(ids).toArray(), [ids.join(',')]);
-  const histories = useHistories(ids);
+  const histories = useHistories(ids, !!session?.oneDay);
   const cardioLogged = useLiveQuery(() => db.cardio.where('sessionId').equals(id).count(), [id]) ?? 0;
   const [settings] = useSettings();
   const [draft, setDraft] = useState<Draft>({});
   useWakeLock(settings.keepAwake);
 
-  const list = useMemo(() => session ? plan(session.workoutId, { gameDay: session.gameDay, deload: session.deload, short: !!session.short }) : [], [session]);
-  const cond = useMemo(() => session ? conditioningFor(session.workoutId, { gameWindow: session.gameWindow ?? session.gameDay, deload: session.deload, short: !!session.short, date: session.date }) : null, [session]);
+  const list = useMemo(() => session ? plan(session.workoutId, { gameDay: session.gameDay, deload: session.deload, short: !!session.short, lifts: session.lifts }) : [], [session]);
+  const cond = useMemo(() => session ? conditioningFor(session.workoutId, { gameWindow: session.gameWindow ?? session.gameDay, deload: session.deload, short: !!session.short, date: session.date, plyo: session.plyo }) : null, [session]);
   if (!session || !sets || !histories || !linked || !cond) return <div className="page"><p className="muted">Loading…</p></div>;
 
   const people: Person[] = [
@@ -44,8 +45,10 @@ export default function SessionView({ id, close }: { id: number; close: () => vo
       const v = prefill(ex, h, i);
       return session!.readiness === 'beat' && !p.partner ? { ...v, weight: readinessWeight(ex, v.weight) } : v;
     }
+    // Same movement at another gym: start from the home numbers.
+    const home = sameAs(ex.id), hh = home ? hist(p, home) : [];
     const prev = sets!.filter(s => s.sessionId === p.sessionId && s.exerciseId === ex.id && s.setIndex < i).sort((a, b) => b.setIndex - a.setIndex)[0];
-    return prev ? { weight: prev.weight, reps: prev.reps } : prefill(ex, [], i);
+    return prev ? { weight: prev.weight, reps: prev.reps } : hh.length ? { weight: topWeight(hh[hh.length - 1]), reps: ex.min } : prefill(ex, [], i);
   }
   const setVal = (p: Person, ex: PlannedExercise, i: number, v: { weight: number; reps: number }) => setDraft(d => ({ ...d, [`${p.key}:${ex.id}:${i}`]: v }));
   const weightAt = (p: Person, ex: PlannedExercise, i: number) => logged(p, ex.id, i)?.weight ?? valueFor(p, ex, i).weight;
@@ -68,7 +71,7 @@ export default function SessionView({ id, close }: { id: number; close: () => vo
     await db.sets.delete(s.id!);
   }
   async function addPartner(pid: string) {
-    await db.sessions.add({ date: session!.date, workoutId: session!.workoutId, gameDay: session!.gameDay, gameWindow: session!.gameWindow, deload: session!.deload, short: session!.short, partnerId: pid, linkedTo: id });
+    await db.sessions.add({ date: session!.date, workoutId: session!.workoutId, gameDay: session!.gameDay, gameWindow: session!.gameWindow, deload: session!.deload, short: session!.short, gym: session!.gym, lifts: session!.lifts, plyo: session!.plyo, oneDay: session!.oneDay, partnerId: pid, linkedTo: id });
   }
   async function finish() {
     timer.stop();
@@ -130,7 +133,7 @@ export default function SessionView({ id, close }: { id: number; close: () => vo
                 const v = valueFor(p, ex, i);
                 let plateText = '';
                 if (ex.equip === 'barbell') {
-                  plateText = describe(loadBar(v.weight, settings.barLb, settings.plates), v.weight, settings.barLb);
+                  plateText = describe(loadBar(v.weight, settings.barLb, session!.gym ? GYM_PLATES : settings.plates), v.weight, settings.barLb);
                   if (multi && pi > 0) {
                     const diff = (v.weight - weightAt(people[pi - 1], ex, i)) / 2;
                     if (diff) plateText += ` · ${diff > 0 ? 'add' : 'take off'} ${Math.abs(diff)} per side after ${people[pi - 1].name === 'You' ? 'you' : people[pi - 1].name}`;
@@ -163,11 +166,12 @@ export default function SessionView({ id, close }: { id: number; close: () => vo
         <div>
           <small>{fmtDate(session.date)}</small>
           <h1>{PROGRAM.workouts[session.workoutId].name}</h1>
-          <small className="muted">{[multi && 'With ' + people.slice(1).map(p => p.name).join(', '), session.gameDay && 'Game day', session.deload && 'Deload', session.short && 'Short'].filter(Boolean).join(' · ')}</small>
+          <small className="muted">{[multi && 'With ' + people.slice(1).map(p => p.name).join(', '), session.gym, session.gameDay && 'Game day', session.deload && 'Deload', session.short && 'Short'].filter(Boolean).join(' · ')}</small>
         </div>
         <div className="count"><b>{mine}</b>/{total}<small>your sets</small></div>
       </header>
 
+      {session.oneDay && <p className="advice same">Today only. This won't change your usual weights or suggestions.</p>}
       {session.readiness === 'beat' && <p className="advice down">Beat-up day: your starting weights are about 10% lighter. Rate each set and the app will move you back up if it feels good.</p>}
       {session.readiness === 'fresh' && <p className="advice up">Feeling fresh: rate each set honestly. If it's easy, the app will push the weight up.</p>}
       {notJoined.length > 0 && (

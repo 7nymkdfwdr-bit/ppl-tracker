@@ -6,6 +6,7 @@ import { useSettings } from './hooks';
 import { addDays, dayOf, fmtDate, hasWeight, isLegs, parseYmd, scheduledWorkout, ymd } from './logic';
 import { ACTIVITIES, PROGRAM, WORKOUT_IDS, exById, type WorkoutId } from './types';
 import { Card } from './ui';
+import { gymSession } from './gyms';
 import DayMarks, { markedDates } from './DayMarks';
 import { proteinStreak, weekStreak, workoutStreak } from './streaks';
 
@@ -61,7 +62,7 @@ export default function Calendar({ openSession }: { openSession: (id: number) =>
   const pTotal = Math.round(protein.reduce((a, p) => a + p.grams, 0) + food.reduce((a, f) => a + f.protein, 0));
 
   async function logPast(w: WorkoutId) {
-    const id = await db.sessions.add({ date: sel, workoutId: w, gameDay: false, deload: settings.deloadWeek, short: false });
+    const id = await db.sessions.add({ date: sel, workoutId: w, gameDay: false, deload: settings.deloadWeek, short: false, ...gymSession(settings, sel, w) });
     openSession(id);
   }
   async function del(id: number) {
@@ -148,7 +149,7 @@ export default function Calendar({ openSession }: { openSession: (id: number) =>
           return (
             <div key={s.id} className="day-session" style={{ borderColor: KIND_COLOR[kindOf(s.workoutId)] }}>
               <b>{PROGRAM.workouts[s.workoutId].name}</b>
-              <small className="muted"> {[s.gameDay && 'game day', s.deload && 'deload', s.short && 'short', !s.completedAt && 'not finished'].filter(Boolean).join(' · ')}</small>
+              <small className="muted"> {[s.gym && `at ${s.gym}`, s.gameDay && 'game day', s.deload && 'deload', s.short && 'short', !s.completedAt && 'not finished'].filter(Boolean).join(' · ')}</small>
               <ul className="hist">
                 {exIds.map(id => {
                   const ex = exById(id)!;

@@ -1,4 +1,5 @@
-import { ALL_EXERCISES, exById, type SetLog } from './types';
+import { ALTS } from './alts';
+import { ALL_EXERCISES, exById, type Exercise, type SetLog } from './types';
 import { addDays, parseYmd } from './logic';
 
 export const MUSCLES = ['Chest', 'Back', 'Front delts', 'Side delts', 'Rear delts', 'Biceps', 'Triceps', 'Quads', 'Hamstrings', 'Glutes', 'Calves', 'Abs'] as const;
@@ -46,16 +47,16 @@ export type Tally = Record<Muscle, number>;
 const empty = (): Tally => Object.fromEntries(MUSCLES.map(m => [m, 0])) as Tally;
 
 function add(t: Tally, exerciseId: string, sets: number) {
-  const m = MUSCLE_MAP[exerciseId];
+  const m = exerciseId.includes('@') ? ALTS[exerciseId.split('@')[0]] : MUSCLE_MAP[exerciseId];
   if (!m) return;
   m.p.forEach(x => (t[x] += sets));
   m.s?.forEach(x => (t[x] += sets / 2));
 }
 
 /** Sets the full program plans per week. */
-export function plannedWeek(): Tally {
+export function plannedWeek(list: Exercise[] = ALL_EXERCISES): Tally {
   const t = empty();
-  ALL_EXERCISES.forEach(e => add(t, e.id, e.sets));
+  list.forEach(e => add(t, e.id, e.sets));
   return t;
 }
 

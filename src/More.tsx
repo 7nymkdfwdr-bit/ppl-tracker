@@ -6,6 +6,7 @@ import { exportSync, importSync, isSyncFile, syncCounts } from './share';
 import { useSettings } from './hooks';
 import { fmtDate, ymd } from './logic';
 import { Card, Toggle } from './ui';
+import GymEditor from './GymEditor';
 import PlateCalc from './PlateCalc';
 import GeminiSetup from './GeminiSetup';
 import { bodyweightCsv, cardioCsv, foodCsv, proteinCsv, workoutsCsv } from './csv';
@@ -17,6 +18,7 @@ const RULES: [string, string][] = [
   ['Readiness', 'Pick how you feel before starting. "Beat up" starts every lift about 10% lighter; rate your sets and the app brings you back up.'],
   ['Physique focus', 'Extra side-delt and lat volume (lateral raises 4×/week, straight-arm pulldowns) for a wider upper body; strength progression on the main lifts is unchanged.'],
   ['Out of town / school', 'Trained somewhere else? Tap "Out of town workout" or "School workout" on Today, or on any past day in the Calendar. It keeps your streaks and never touches your weights or suggestions.'],
+  ['Other gyms', 'On Today, tap "+ New gym" and add photos of the equipment. Gemini lists what it sees, you check the list, and the app swaps each lift for one that trains the same muscles. "Today only" never changes your usual weights. "Main gym" changes all 6 workouts until you switch back. Machine weights differ between gyms, so use your first set to find the right one.'],
   ['Supersets', 'Do A1, then A2, then rest 60–90 s.'],
   ['Warm-up', '2 min of jump rope, then sets at ~50% and ~75% of working weight on the first lift.'],
   ['Plyometrics', 'After the warm-up, before lifting, while fresh. Low volume in season. Every rep fast and full effort with full rest; stop a set when height or speed drops. Land soft; step down from the box.'],
@@ -75,6 +77,9 @@ export default function More() {
     await wipeAll(); setMsg('All data wiped.');
   }
 
+  const [editGym, setEditGym] = useState<string | null>(null);
+  if (editGym) return <GymEditor gym={settings.gyms.find(g => g.id === editGym)} today={today} settings={settings} update={update} close={() => setEditGym(null)} />;
+
   const upcoming = settings.gameDayDates.filter(d => d >= today).sort();
 
   return (
@@ -95,6 +100,24 @@ export default function More() {
         <Toggle label="Deload week" sub="Half the sets (rounded up), 3 RIR" on={settings.deloadWeek} onChange={v => update({ deloadWeek: v })} />
         <Toggle label="Rest timer sound" sub="Beep at zero (vibration on Android too)" on={settings.restSound} onChange={v => update({ restSound: v })} />
         <Toggle label="Keep screen on during workouts" sub="So the timer can alert you" on={settings.keepAwake} onChange={v => update({ keepAwake: v })} />
+      </Card>
+
+      <Card>
+        <h2>My gyms</h2>
+        <p className="muted small">Your main gym sets all 6 workouts. Switch any time; each lift keeps its history. For one day somewhere else, pick the gym on Today instead.</p>
+        <ul className="hist gyms">
+          {[{ id: '', name: 'Home' }, ...settings.gyms].map(g => {
+            const main = (settings.gyms.some(x => x.id === settings.mainGym) ? settings.mainGym : '') === g.id;
+            return (
+              <li key={g.id}><span><b>{g.name}</b></span>
+                {main ? <span className="status add">Main gym</span> : <button className="btn send" aria-label={`Make ${g.name} my main gym`} onClick={() => update({ mainGym: g.id || undefined, dayGym: undefined })}>Make main</button>}
+                {g.id && <button className="btn send" aria-label={`Edit ${g.name}`} onClick={() => setEditGym(g.id)}>Edit</button>}
+                {g.id && !main && <button className="x" aria-label={`Delete ${g.name}`} onClick={() => { if (confirm(`Delete ${g.name}? Workouts you logged there are kept.`)) void update({ gyms: settings.gyms.filter(x => x.id !== g.id) }); }}>✕</button>}
+              </li>
+            );
+          })}
+        </ul>
+        <button className="btn" onClick={() => setEditGym('new')}>Add a gym from photos</button>
       </Card>
 
       <PlateCalc />

@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { useHistory, useSettings } from './hooks';
 import { bestE1rm, fmtDate, hasWeight, progression, topWeight, totalReps, type SessionPerf } from './logic';
 import { PROGRAM, WORKOUT_IDS, exById, type Exercise } from './types';
+import { mainProgram } from './gyms';
 import { Card, LineChart } from './ui';
 import WeeklyMuscles from './WeeklyMuscles';
 
@@ -13,11 +14,15 @@ function current(ex: Exercise, p: SessionPerf) {
 }
 
 export default function History() {
-  const [exId, setExId] = useState('bench');
+  const [picked, setExId] = useState('');
   const [person, setPerson] = useState('');
   const [settings] = useSettings();
   const history = useHistory(undefined, person);
   const top = useRef<HTMLDivElement>(null);
+  const prog = mainProgram(settings);
+  const inProg = new Set(WORKOUT_IDS.flatMap(w => prog[w].map(e => e.id)));
+  const others = [...(history?.keys() ?? [])].filter(id => !inProg.has(id)).map(exById).filter((e): e is Exercise => !!e && e.kind !== 'plyo');
+  const exId = picked || prog.pushA[0]?.id || 'bench';
   const ex = exById(exId)!;
   const h = history?.get(exId) ?? [];
   const st = progression(ex, h);
@@ -40,9 +45,10 @@ export default function History() {
         <select value={exId} onChange={e => setExId(e.target.value)}>
           {WORKOUT_IDS.map(w => (
             <optgroup key={w} label={PROGRAM.workouts[w].name}>
-              {PROGRAM.workouts[w].exercises.map(e => <option key={e.id} value={e.id}>{e.name}{history?.get(e.id)?.length ? ` (${history.get(e.id)!.length})` : ''}</option>)}
+              {prog[w].map(e => <option key={e.id} value={e.id}>{e.name}{history?.get(e.id)?.length ? ` (${history.get(e.id)!.length})` : ''}</option>)}
             </optgroup>
           ))}
+          {others.length > 0 && <optgroup label="Other lifts you've logged">{others.map(e => <option key={e.id} value={e.id}>{e.name} ({history!.get(e.id)!.length})</option>)}</optgroup>}
         </select>
       </label>
       <Card>
@@ -74,7 +80,7 @@ export default function History() {
         <Card key={w}>
           <h2>{PROGRAM.workouts[w].name}</h2>
           <ul className="exlist">
-            {PROGRAM.workouts[w].exercises.map(e => {
+            {prog[w].map(e => {
               const hh = history?.get(e.id) ?? [];
               const last = hh[hh.length - 1], firstP = hh[0];
               const s = progression(e, hh);

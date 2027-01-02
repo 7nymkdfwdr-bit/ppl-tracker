@@ -3,10 +3,12 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from './db';
 import { useHistory, useSettings } from './hooks';
 import { addDays, conditioningFor, fmtDate, fmtRest, gameDayActive, groups, isLegs, plan, progression, scheduledWorkout, ymd } from './logic';
-import { ALL_EXERCISES, PROGRAM, WORKOUT_IDS, type WorkoutId } from './types';
+import { PROGRAM, WORKOUT_IDS, type WorkoutId } from './types';
 import { Card, Toggle } from './ui';
 import { workoutStreak } from './streaks';
 import CardioCard from './CardioCard';
+import GymEditor from './GymEditor';
+import { gymIdFor, gymSession, mainProgram } from './gyms';
 import DayMarks, { markedDates } from './DayMarks';
 import { ACTIVITIES, type Readiness } from './types';
 
@@ -18,6 +20,7 @@ export default function Today({ openSession }: { openSession: (id: number) => vo
   const [short, setShort] = useState(false);
   const [withP, setWithP] = useState<string[]>([]);
   const [readiness, setReadiness] = useState<Readiness>('normal');
+  const [editGym, setEditGym] = useState<string | null>(null); // gym id, or 'new'
   const [newName, setNewName] = useState('');
   const history = useHistory();
   const open = useLiveQuery(() => db.sessions.filter(s => !s.completedAt && !s.partnerId).toArray(), []);
@@ -27,7 +30,7 @@ export default function Today({ openSession }: { openSession: (id: number) => vo
   const toggleDate = (d: string, on: boolean) =>
     update({ gameDayDates: on ? [...new Set([...settings.gameDayDates, d])] : settings.gameDayDates.filter(x => x !== d) });
 
-  const stalled = history ? ALL_EXERCISES.filter(e => progression(e, history.get(e.id) ?? []).kind === 'stalled') : [];
+  const stalled = history ? Object.values(mainProgram(settings)).flat().filter(e => progression(e, history.get(e.id) ?? []).kind === 'stalled') : [];
   const resumable = open?.find(s => s.date === today);
   const doneDates = useLiveQuery(async () => {
     const ids = new Set((await db.sets.toArray()).map(x => x.sessionId));
@@ -37,14 +40,17 @@ export default function Today({ openSession }: { openSession: (id: number) => vo
 
   async function start(w: WorkoutId) {
     // fresh object per add: Dexie writes the new id back into the object it is given
-    const base = () => ({ date: today, workoutId: w, gameDay: isLegs(w) && gameDay, gameWindow: gameDay, deload: settings.deloadWeek, short, readiness });
+    const base = () => ({ date: today, workoutId: w, gameDay: isLegs(w) && gameDay, gameWindow: gameDay, deload: settings.deloadWeek, short, readiness, ...gymSession(settings, today, w) });
     const id = await db.sessions.add(base());
     for (const pid of withP) if (settings.partners.some(p => p.id === pid)) await db.sessions.add({ ...base(), partnerId: pid, linkedTo: id });
     openSession(id);
   }
 
-  const list = choice === 'rest' ? [] : plan(choice, { gameDay, deload: settings.deloadWeek, short });
-  const cond = conditioningFor(choice, { gameWindow: gameDay, deload: settings.deloadWeek, short, date: today });
+  const gymId = gymIdFor(settings, today), mainId = settings.gyms.some(g => g.id === settings.mainGym) ? settings.mainGym! : '';
+  const at = choice === 'rest' ? {} : gymSession(settings, today, choice);
+  const list = choice === 'rest' ? [] : plan(choice, { gameDay, deload: settings.deloadWeek, short, lifts: at.lifts });
+  const cond = conditioningFor(choice, { gameWindow: gameDay, deload: settings.deloadWeek, short, date: today, plyo: at.plyo });
+  if (editGym) return <GymEditor gym={settings.gyms.find(g => g.id === editGym)} today={today} focus={choice === 'rest' ? undefined : choice} settings={settings} update={update} close={() => setEditGym(null)} />;
 
   return (
     <div className="page">
@@ -91,6 +97,20 @@ export default function Today({ openSession }: { openSession: (id: number) => vo
       )}
       {doneToday?.map(s => <p key={s.id} className="muted center">✓ {PROGRAM.workouts[s.workoutId].name} done today</p>)}
       <DayMarks date={today} settings={settings} update={update} offer={!resumable && !doneToday?.length} />
+
+      {!resumable && (
+        <Card>
+          <b>Where are you training?</b>
+          <div className="chips wrap gym-pick">
+            {[{ id: '', name: 'Home' }, ...settings.gyms].map(g => (
+              <button key={g.id} className={'chip' + (gymId === g.id ? ' on' : '')} aria-pressed={gymId === g.id} onClick={() => update({ dayGym: g.id === mainId ? undefined : { date: today, id: g.id } })}>{g.name}</button>
+            ))}
+            <button className="chip" onClick={() => setEditGym('new')}>+ New gym</button>
+          </div>
+          {gymId ? <div className="away-note"><span><b>{settings.gyms.find(g => g.id === gymId)!.name}</b><small>{gymId === mainId ? 'Your main gym.' : 'Today only. Usual weights don\'t change.'}</small></span><button className="btn" onClick={() => setEditGym(gymId)}>Edit</button></div>
+            : <small className="muted">New place? Take photos of the equipment and get a workout that fits it.</small>}
+        </Card>
+      )}
 
       <Card>
         <Toggle label="Game / meet today" on={settings.gameDayDates.includes(today)} onChange={v => toggleDate(today, v)} />

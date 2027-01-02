@@ -1,4 +1,5 @@
-import { CONDITIONING, PROGRAM, type CardioPlan, type Day, type Exercise, type SetLog, type WorkoutId, type BodyweightEntry, type MacroSettings } from './types';
+import { ALTS } from './alts';
+import { CONDITIONING, PROGRAM, exById, type CardioPlan, type Day, type Exercise, type SetLog, type WorkoutId, type BodyweightEntry, type MacroSettings } from './types';
 
 // ---------- dates (local time, never UTC) ----------
 export const ymd = (d = new Date()) =>
@@ -30,11 +31,18 @@ const DEFAULT_WEIGHT: Record<string, number> = {
 };
 export function defaultWeight(ex: Exercise) {
   if (ex.id in DEFAULT_WEIGHT) return DEFAULT_WEIGHT[ex.id];
+  const [alt, slot] = ex.id.split('@');
+  if (slot && ALTS[alt]?.same && slot in DEFAULT_WEIGHT) return DEFAULT_WEIGHT[slot];
+  if (ex.equip === 'gymdb') return 20;
+  if (ex.equip === 'machine') return 50;
+  if (ex.equip === 'cable') return 30;
   if (ex.equip === 'barbell') return 45;
   if (ex.equip === 'medball') return 10;
   if (ex.equip === 'box') return 20;
   return 0;
 }
+/** The home lift whose numbers a stand-in should start from, if it's the same movement. */
+export const sameAs = (id: string) => { const [alt, slot] = id.split('@'); return slot && ALTS[alt]?.same && (exById(slot)?.name === ALTS[alt].name || alt === 'calfdb') ? slot : null; };
 export const hasWeight = (ex: Exercise) => ex.equip !== 'band' && ex.equip !== 'jump';
 export const weightLabel = (ex: Exercise) =>
   ex.equip.startsWith('bodyweight') ? '+lb' : ex.equip === 'box' ? 'in box' : ex.equip === 'medball' ? 'lb ball' : 'lb';
@@ -53,19 +61,19 @@ export function stepWeight(ex: Exercise, w: number, dir: 1 | -1) {
 /** Weight for next session after hitting the top of the range. null = can't add (max DB / band / bodyweight). */
 export function nextWeight(ex: Exercise, w: number): number | null {
   switch (ex.equip) {
-    case 'barbell': case 'plate': case 'bodyweight+belt': case 'bodyweight+plate': return w + 5;
+    case 'barbell': case 'plate': case 'bodyweight+belt': case 'bodyweight+plate': case 'gymdb': case 'machine': case 'cable': return w + 5;
     case 'dumbbell': return dbOptions(ex).find(o => o > w) ?? null;
     default: return null;
   }
 }
 
 // ---------- adjusted plan ----------
-export interface PlanOpts { gameDay: boolean; deload: boolean; short: boolean }
+export interface PlanOpts { gameDay: boolean; deload: boolean; short: boolean; /** another gym's exercises, in order */ lifts?: string[] }
 export type PlannedExercise = Exercise & { baseSets: number };
 
 export function plan(workoutId: WorkoutId, o: PlanOpts): PlannedExercise[] {
   const legs = isLegs(workoutId);
-  let list: PlannedExercise[] = PROGRAM.workouts[workoutId].exercises
+  let list: PlannedExercise[] = (o.lifts ? o.lifts.flatMap(id => exById(id) ?? []) : PROGRAM.workouts[workoutId].exercises)
     .filter(e => !(legs && o.gameDay && e.droppedOnGameDay))
     .map(e => {
       let sets = e.sets, rir = e.rir;
@@ -79,6 +87,8 @@ export function plan(workoutId: WorkoutId, o: PlanOpts): PlannedExercise[] {
     const cut = letter ? list.filter(e => e.group?.[0] === letter) : [last];
     if (!cut.includes(list[0])) list = list.filter(e => !cut.includes(e));
   }
+  // Another gym may have nothing for half of a superset: the one left is a normal lift with its own rest.
+  if (o.lifts) list = groups(list).flatMap(g => g.length === 1 && g[0].group ? [{ ...g[0], group: undefined, rest: g[0].rest === 'superset' ? 60 : g[0].rest }] : g);
   return list;
 }
 
@@ -170,7 +180,7 @@ export function weeklyTrend(entries: BodyweightEntry[], today = ymd()) {
 }
 
 // ---------- conditioning (plyos before lifting, cardio after) ----------
-export interface CondOpts { gameWindow: boolean; deload: boolean; short: boolean; date?: string }
+export interface CondOpts { gameWindow: boolean; deload: boolean; short: boolean; date?: string; /** another gym's power moves */ plyo?: string[] }
 /** No pool access until March: swims become a bike ride / walk; swims return on this date. */
 export const SWIM_BACK = '2027-03-01';
 function noSwimSwap(c: CardioPlan, date?: string): CardioPlan {
@@ -181,7 +191,7 @@ function noSwimSwap(c: CardioPlan, date?: string): CardioPlan {
 }
 export function conditioningFor(day: WorkoutId | 'rest', o: CondOpts): { plyo: PlannedExercise[]; cardio: CardioPlan | null } {
   const c = CONDITIONING[day];
-  let plyo: PlannedExercise[] = c.plyo.map(e => ({ ...e, baseSets: e.sets }));
+  let plyo: PlannedExercise[] = (o.plyo ? o.plyo.flatMap(id => exById(id) ?? []) : c.plyo).map(e => ({ ...e, baseSets: e.sets }));
   let cardio: CardioPlan | null = noSwimSwap({ ...c.cardio }, o.date);
   if (o.gameWindow) {
     plyo = [];
